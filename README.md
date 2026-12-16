@@ -93,7 +93,7 @@ In a narrow panel, some buttons show only their icon. The tooltip names the butt
 | Search | Finds the tasks that have every word in the title or in the details. |
 | Order | Sorts by priority, due date, status, title or time of creation. The arrow reverses the order. Done tasks stay at the end, except in the order by status. In the order by due date, tasks without a date come after the others. |
 | Filter | Filters by status, by priority, and by due date: no date, or one date. A task must meet every condition. The line under the filters shows the conditions. **Clear filters** removes all of them and does not change a task or the search. |
-| List | Shows every task in one row. In a narrow panel the priority is only a coloured dot, and the date is digits; the tooltip of the row has all the words. |
+| List | Shows each task as one row. In a narrow panel the priority is only a coloured dot, and the due date is always a short date, such as Dec 16; the tooltip of the row has all the words. |
 | Calendar | Shows how many tasks are due on each day of a month. Click a day to list only its tasks. Click it again, or click **Clear day**, to see the whole month. |
 | Delete task | On the page of a task. Asks first, and then deletes the task for good. Done tasks stay until you delete them. |
 

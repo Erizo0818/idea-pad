@@ -270,8 +270,10 @@ export function dueText(lang: Lang, due: Day, now: Day, done: boolean): string {
   return away < 0 && !done ? text.overdue(day) : day
 }
 
-/** Digits only, for a narrow panel. */
+/** For a narrow panel. English names the month, because 3/5 is in March for some readers and in May for others. */
 export function tinyDay(lang: Lang, day: Day, now: Day): string {
-  const year = day.slice(0, 4) === now.slice(0, 4) ? undefined : '2-digit'
-  return formatDay(TEXT[lang].htmlLang, day, { year, month: 'numeric', day: 'numeric' })
+  const otherYear = day.slice(0, 4) !== now.slice(0, 4)
+  if (lang === 'zh') return formatDay(TEXT.zh.htmlLang, day, { year: otherYear ? '2-digit' : undefined, month: 'numeric', day: 'numeric' })
+  const name = formatDay(TEXT.en.htmlLang, day, { month: 'short', day: 'numeric' })
+  return otherYear ? `${name} ’${day.slice(2, 4)}` : name
 }

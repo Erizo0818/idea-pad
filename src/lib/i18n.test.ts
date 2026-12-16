@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { dueText, fullDay, monthName, reasonText, resolveLang, TEXT } from './i18n'
+import { dueText, fullDay, monthName, reasonText, resolveLang, TEXT, tinyDay } from './i18n'
 
 test('Chinese for every zh locale, English for the rest', () => {
   for (const locale of ['zh', 'zh-CN', 'ZH-Hant-TW', 'zh_CN']) assert.equal(resolveLang(locale), 'zh')
@@ -28,4 +28,12 @@ test('months and days are named in the language of the panel', () => {
   assert.equal(monthName('zh', '2026-12'), '2026年12月')
   assert.equal(monthName('en', '2026-12'), 'December 2026')
   assert.equal(fullDay('en', '2026-12-16'), 'Wednesday, December 16, 2026')
+})
+
+test('the short date of a narrow panel cannot be read as another day', () => {
+  const now = '2026-12-16'
+  assert.equal(tinyDay('en', '2026-03-05', now), 'Mar 5')
+  assert.equal(tinyDay('en', '2027-03-05', now), 'Mar 5 ’27')
+  assert.equal(tinyDay('zh', '2026-03-05', now), '3/5')
+  assert.equal(tinyDay('zh', '2027-03-05', now), '27/3/5')
 })
