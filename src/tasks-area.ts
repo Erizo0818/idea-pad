@@ -417,9 +417,9 @@ function draw(): void {
   boardTools.hidden = findBar.hidden = board.hidden = opened !== null
   selectBar.hidden = opened !== null || selection === null
   taskTools.hidden = taskPage.hidden = opened === null
-  drawNotice()
   if (opened) drawTask()
   else drawBoard()
+  drawNotice()
   statusChanged()
 }
 
@@ -483,6 +483,9 @@ function drawBoard(): void {
       ? narrowed ? text.noMatchDay : text.dayEmpty
       : narrowed ? text.noMatchMonth : text.monthEmpty
   }
+  // Why: the retry button must not delete a task that left the screen after the reader agreed.
+  const selected = new Set(selectedTasks().map((task) => task.id))
+  if (failure?.doing === 'delete' && !asked.every((id) => selected.has(id))) failure = null
   drawSelection()
   drawRows(shown, now)
   noTasks.hidden = !loaded || shown.length > 0
