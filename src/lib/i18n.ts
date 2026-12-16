@@ -66,6 +66,14 @@ const zh = {
   priorityNames: { high: '高', normal: '普通', low: '低', none: '无' } as Record<Priority, string>,
   priorityLabels: { high: '高优先级', normal: '普通优先级', low: '低优先级', none: '无优先级' } as Record<Priority, string>,
   dueNone: '无截止日期',
+
+  select: '选择',
+  selectTitle: '选择多个任务',
+  selectAll: '全选',
+  selectNone: '全不选',
+  selectedCount: (count: number, hidden: number): string => `已选 ${count} 条${hidden ? `，另有 ${hidden} 条未显示` : ''}`,
+  deleteSelected: '删除',
+
   today: '今天',
   tomorrow: '明天',
   yesterday: '昨天',
@@ -90,7 +98,7 @@ const zh = {
   dayCount: (day: string, count: number): string => `${day}，${count} 条任务`,
   monthTasks: (month: string, count: number): string => `${month}到期：${count} 条`,
   dayTasks: (day: string, count: number): string => `${day}到期：${count} 条`,
-  clearDay: '取消选择',
+  clearDay: '显示整月',
 
   tasksEmpty: '还没有任务。点“新建任务”添加第一条。',
   noMatch: '没有符合搜索或筛选条件的任务。',
@@ -101,6 +109,9 @@ const zh = {
 
   confirmDelete: (title: string): string => `删除“${title}”？`,
   confirmDeleteHint: '任务会从列表和日历中移除，无法恢复。',
+  confirmDeleteMany: (count: number): string => `删除这 ${count} 条任务？`,
+  confirmDeleteManyHint: '这些任务会从列表和日历中移除，无法恢复。',
+  deleteMany: (count: number): string => `删除 ${count} 条任务`,
 
   statusNotCreated: '点“创建”后才会保存',
   statusTitleHeld: '标题为空，保留原标题',
@@ -109,6 +120,7 @@ const zh = {
   statusCreatedFiltered: '已创建，但不符合当前搜索或筛选',
   statusCreatedUndated: '已创建，在列表中查看',
   statusDeleted: '任务已删除',
+  statusDeletedMany: (count: number): string => `已删除 ${count} 条任务`,
 
   readFailed: (reason: string): string => `读取失败：${reason}`,
   writeFailed: (reason: string): string => `保存失败：${reason}`,
@@ -176,6 +188,14 @@ const en: typeof zh = {
   priorityNames: { high: 'High', normal: 'Normal', low: 'Low', none: 'None' },
   priorityLabels: { high: 'High priority', normal: 'Normal priority', low: 'Low priority', none: 'No priority' },
   dueNone: 'No due date',
+
+  select: 'Select',
+  selectTitle: 'Select several tasks',
+  selectAll: 'Select all',
+  selectNone: 'Clear',
+  selectedCount: (count, hidden) => `${count} selected${hidden ? `, ${hidden} more hidden` : ''}`,
+  deleteSelected: 'Delete',
+
   today: 'Today',
   tomorrow: 'Tomorrow',
   yesterday: 'Yesterday',
@@ -211,6 +231,9 @@ const en: typeof zh = {
 
   confirmDelete: (title) => `Delete “${title}”?`,
   confirmDeleteHint: 'The task leaves the list and the calendar. You cannot get it back.',
+  confirmDeleteMany: (count) => `Delete these ${count} tasks?`,
+  confirmDeleteManyHint: 'The tasks leave the list and the calendar. You cannot get them back.',
+  deleteMany: (count) => `Delete ${count} tasks`,
 
   statusNotCreated: 'Not saved until you click Create',
   statusTitleHeld: 'Empty title: the old one stays',
@@ -219,6 +242,7 @@ const en: typeof zh = {
   statusCreatedFiltered: 'Created, but the search or the filters hide it',
   statusCreatedUndated: 'Created. See it in the list',
   statusDeleted: 'Task deleted',
+  statusDeletedMany: (count) => `${count} tasks deleted`,
 
   readFailed: (reason) => `Could not read: ${reason}`,
   writeFailed: (reason) => `Could not save: ${reason}`,

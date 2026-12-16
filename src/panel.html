@@ -724,7 +724,7 @@
         color: var(--mut);
         cursor: pointer;
       }
-      .mark:hover {
+      button.mark:hover {
         color: var(--ok);
       }
       .mark svg {
@@ -807,6 +807,48 @@
       .entry .due.late {
         color: var(--bad);
       }
+      /* In the select mode a row is one checkbox: the box, the status, and the same columns. */
+      #task-list.selecting {
+        grid-template-columns: 26px 22px minmax(0, 1fr) auto auto;
+        user-select: none;
+      }
+      .selecting .entry {
+        grid-column: 1 / -1;
+      }
+      .selecting .heads .title {
+        grid-column: 3;
+      }
+      .selecting .mark {
+        width: 22px;
+        cursor: inherit;
+      }
+      .box {
+        width: 15px;
+        height: 15px;
+        display: grid;
+        place-items: center;
+        justify-self: center;
+        border: 1px solid var(--mut);
+        border-radius: 3px;
+        color: transparent;
+      }
+      .box svg {
+        width: 11px;
+        height: 11px;
+        stroke-width: 3;
+      }
+      [aria-checked='true'] .box {
+        border-color: var(--main);
+        background: var(--main);
+        color: var(--on-main);
+      }
+      .task:has([aria-checked='true']) {
+        background: var(--fill);
+      }
+      #selected-count {
+        min-width: 0;
+        color: var(--mut);
+      }
       .due svg {
         width: 12px;
         height: 12px;
@@ -832,6 +874,12 @@
         :is(.priority-cell, .due) {
           padding-left: 8px;
           gap: 3px;
+        }
+        #task-list.selecting {
+          grid-template-columns: 28px minmax(0, 1fr) auto auto;
+        }
+        .selecting .mark {
+          display: none;
         }
       }
 
@@ -919,14 +967,31 @@
           grid-template-columns: 1fr;
         }
       }
-      @media (width < 305px) {
-        :is(#new-task, #filter) {
+      /* Under these widths a row has no room for every label. The tooltip of a button has it. */
+      @media (width < 385px) {
+        #filter {
           width: 26px;
           padding: 0;
           justify-content: center;
         }
-        :is(#new-task, #filter) .label {
+        #filter .label {
           display: none;
+        }
+      }
+      @media (width < 336px) {
+        :is(#new-task, #select-tasks) {
+          width: 26px;
+          padding: 0;
+          justify-content: center;
+        }
+        :is(#new-task, #select-tasks) .label {
+          display: none;
+        }
+      }
+      @media (width < 240px) {
+        #select-bar .btn,
+        #board-tools .seg button {
+          padding: 0 6px;
         }
       }
       @media (width < 260px) {
@@ -974,7 +1039,16 @@
         font-size: 13px;
         font-weight: 600;
       }
-      dialog p + p {
+      #delete-names {
+        max-height: 30vh;
+        margin: 8px 0;
+        padding: 6px 8px 6px 24px;
+        overflow: auto;
+        overflow-wrap: anywhere;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+      }
+      #delete-hint {
         color: var(--mut);
       }
       .answers {
@@ -1051,6 +1125,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" /></svg>
           <span class="label"></span>
         </button>
+        <button class="btn" id="select-tasks">
+          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11M8 11l4 4L21 5" /></svg>
+          <svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <span class="label"></span>
+        </button>
         <div class="seg end">
           <button id="as-list" data-text="list"></button>
           <button id="as-calendar" data-text="calendar"></button>
@@ -1068,6 +1147,11 @@
         <button class="btn only" id="reverse" data-label="reverse">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
         </button>
+      </div>
+      <div class="bar tools" id="select-bar" role="toolbar" data-label="selectTitle" hidden>
+        <button class="btn" id="select-all"></button>
+        <span id="selected-count" role="status"></span>
+        <button class="btn bad" id="delete-selected" data-text="deleteSelected"></button>
       </div>
       <div class="bar tools" id="task-tools" role="toolbar" data-label="tasks" hidden>
         <button class="btn" id="leave-task">
@@ -1149,10 +1233,11 @@
 
       <dialog id="delete-dialog" aria-labelledby="delete-question">
         <p id="delete-question"></p>
-        <p data-text="confirmDeleteHint"></p>
+        <ul id="delete-names"></ul>
+        <p id="delete-hint"></p>
         <div class="answers">
           <button class="btn" id="keep-task" data-text="cancel"></button>
-          <button class="btn bad" id="confirm-delete" data-text="deleteTask"></button>
+          <button class="btn bad" id="confirm-delete"></button>
         </div>
       </dialog>
     </section>

@@ -28,18 +28,22 @@ import { ReadError } from './lib/text-store'
 import { onLink, showMarkdown } from './preview'
 
 type Failure = { doing: 'load' | 'save' | 'delete' | 'link'; error: unknown; retry: () => void }
-type Note = 'boxFailed' | 'statusCreated' | 'statusCreatedFiltered' | 'statusCreatedUndated' | 'statusDeleted'
 
 const area = document.querySelector<HTMLElement>('[data-area="tasks"]')!
 const boardTools = byId('board-tools')
 const newButton = byId<HTMLButtonElement>('new-task')
 const filterButton = byId<HTMLButtonElement>('filter')
+const selectButton = byId<HTMLButtonElement>('select-tasks')
 const listButton = byId<HTMLButtonElement>('as-list')
 const calendarButton = byId<HTMLButtonElement>('as-calendar')
 const findBar = byId('find-bar')
 const searchInput = byId<HTMLInputElement>('search')
 const sortPick = byId<HTMLSelectElement>('sort')
 const reverseButton = byId<HTMLButtonElement>('reverse')
+const selectBar = byId('select-bar')
+const selectAllButton = byId<HTMLButtonElement>('select-all')
+const selectedCount = byId('selected-count')
+const deleteSelectedButton = byId<HTMLButtonElement>('delete-selected')
 const taskTools = byId('task-tools')
 const backButton = byId<HTMLButtonElement>('leave-task')
 const deleteButton = byId<HTMLButtonElement>('delete-task')
@@ -78,6 +82,9 @@ const editDetailsButton = byId<HTMLButtonElement>('edit-details')
 const viewDetailsButton = byId<HTMLButtonElement>('view-details')
 const detailsPreview = byId('details-preview')
 const deleteDialog = byId<HTMLDialogElement>('delete-dialog')
+const deleteNames = byId('delete-names')
+const keepButton = byId<HTMLButtonElement>('keep-task')
+const confirmButton = byId<HTMLButtonElement>('confirm-delete')
 
 const MARKS: Record<Status, string> = {
   open: '<circle cx="12" cy="12" r="9"/>',
@@ -85,6 +92,7 @@ const MARKS: Record<Status, string> = {
   done: '<circle class="full" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.3l2.8 2.8L16 9.5"/>'
 }
 
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 const LATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
 
 const store = new TaskStore(orca.storage)
@@ -94,7 +102,7 @@ let text: Text = TEXT.en
 let statusChanged: () => void = () => {}
 let loaded = false
 let failure: Failure | null = null
-let note: Note | null = null
+let note: string | null = null
 let noteTimer: ReturnType<typeof setTimeout> | undefined
 
 let filter: Filter = { ...NO_FILTER }
@@ -106,6 +114,14 @@ let chosenDay: Day | null = null
 /** The task on the page. `id` is null until a new task is created. `stored` is what storage has of it. */
 let opened: { id: string | null; stored: TaskFields } | null = null
 let boardScroll = 0
+/** The tasks in the rows on screen, in their order. */
+let shown: readonly Task[] = []
+/** The ids that the reader selected. Null outside the select mode. */
+let selection: ReadonlySet<string> | null = null
+/** The row that a click with Shift selects from. */
+let rangeStart: string | null = null
+/** What the delete dialog asks about. */
+let asked: readonly string[] = []
 /** The details as the preview shows them. Null while the source is on screen. */
 let previewed: string | null = null
 
@@ -173,6 +189,7 @@ async function saveTask(): Promise<boolean> {
 
 function openTask(task: Task | null): void {
   boardScroll = board.scrollTop
+  if (failure?.doing === 'delete') failure = null
   // A task made from a day of the calendar is due on that day.
   const fields = task ?? { ...NEW_TASK, due: view === 'calendar' && chosenDay ? chosenDay : '' }
   opened = { id: task?.id ?? null, stored: fields }
@@ -186,7 +203,7 @@ function openTask(task: Task | null): void {
   titleInput.focus()
 }
 
-function closeTask(nextNote: Note | null, focusId = opened?.id): void {
+function closeTask(nextNote: string | null, focusId = opened?.id): void {
   autosave.stop()
   opened = null
   if (failure?.doing !== 'load') failure = null
@@ -231,7 +248,7 @@ function checkBox(box: HTMLInputElement): void {
   const at = findMark(detailsInput.value, boxesOf(detailsPreview).indexOf(box))
   if (at === null) {
     box.checked = !box.checked
-    setNote('boxFailed')
+    setNote(text.boxFailed)
     return
   }
   detailsInput.setRangeText(box.checked ? 'x' : ' ', at, at + 1, 'preserve')
@@ -255,22 +272,79 @@ async function createTask(): Promise<void> {
   const created = await alone(() => attempt('save', async () => void (id = (await store.create(fields)).id), () => void createTask()))
   if (!created) return
   const hidden = matchingTasks().every((task) => task.id !== id)
-  closeTask(hidden ? 'statusCreatedFiltered' : view === 'calendar' && !fields.due ? 'statusCreatedUndated' : 'statusCreated', id)
+  closeTask(hidden ? text.statusCreatedFiltered : view === 'calendar' && !fields.due ? text.statusCreatedUndated : text.statusCreated, id)
 }
 
-function askDelete(): void {
-  const task = opened?.id ? store.get(opened.id) : undefined
-  if (!task) return
-  byId('delete-question').textContent = text.confirmDelete(task.title)
+/** Asks about one task by its title, and about several with a list of their titles. */
+function askDelete(tasks: readonly Task[]): void {
+  const [first] = tasks
+  if (!first) return
+  asked = tasks.map((task) => task.id)
+  const many = tasks.length > 1
+  byId('delete-question').textContent = many ? text.confirmDeleteMany(tasks.length) : text.confirmDelete(first.title)
+  deleteNames.hidden = !many
+  deleteNames.replaceChildren(...(many ? tasks.map((task) => element('li', '', task.title)) : []))
+  byId('delete-hint').textContent = many ? text.confirmDeleteManyHint : text.confirmDeleteHint
+  confirmButton.textContent = many ? text.deleteMany(tasks.length) : text.deleteTask
   deleteDialog.showModal()
+  // Why: the browser can give the focus to the list of titles, because it scrolls.
+  keepButton.focus()
 }
 
-async function deleteTask(): Promise<void> {
-  const id = opened?.id
-  if (!id) return
+async function deleteTasks(ids: readonly string[]): Promise<void> {
   autosave.stop()
-  if (await alone(() => attempt('delete', () => store.remove(id), () => void deleteTask()))) closeTask('statusDeleted')
-  else if (pendingChanges()) autosave.typed()
+  if (!(await alone(() => attempt('delete', () => store.remove(ids), () => void deleteTasks(ids))))) {
+    if (pendingChanges()) autosave.typed()
+    return
+  }
+  const done = ids.length > 1 ? text.statusDeletedMany(ids.length) : text.statusDeleted
+  if (opened) return closeTask(done)
+  stopSelecting()
+  setNote(done)
+}
+
+/* The select mode */
+
+/** What Delete takes. Why only rows on screen: the reader has to see a task that goes. */
+const selectedTasks = (): Task[] => shown.filter((task) => selection?.has(task.id))
+
+function select(next: ReadonlySet<string> | null): void {
+  selection = next
+  // Why: the retry button would delete the tasks of an older selection.
+  if (failure?.doing === 'delete') failure = null
+  draw()
+}
+
+function startSelecting(): void {
+  rangeStart = null
+  setNote(null)
+  select(new Set())
+}
+
+function stopSelecting(): void {
+  select(null)
+  // A row keeps the focus. The other buttons of the mode are gone.
+  if (!taskList.contains(document.activeElement)) (selectButton.disabled ? newButton : selectButton).focus()
+}
+
+/** With `range`, every row from the last click to this one gets the new state of this one. */
+function toggleSelected(id: string, range: boolean): void {
+  const next = new Set(selection)
+  const ids = shown.map((task) => task.id)
+  const from = range && rangeStart ? ids.indexOf(rangeStart) : -1
+  const to = ids.indexOf(id)
+  const on = !next.has(id)
+  for (const each of from < 0 ? [id] : ids.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+    if (on) next.add(each)
+    else next.delete(each)
+  }
+  rangeStart = id
+  select(next)
+}
+
+function toggleAll(): void {
+  const all = selectedTasks().length === shown.length
+  select(new Set(all ? [] : [...(selection ?? []), ...shown.map((task) => task.id)]))
 }
 
 /** Takes no clicks while a task is created or deleted: a second click would do it twice. */
@@ -323,7 +397,7 @@ async function load(): Promise<void> {
 
 /* What is on screen */
 
-function setNote(next: Note | null): void {
+function setNote(next: string | null): void {
   clearTimeout(noteTimer)
   note = next
   if (next) noteTimer = setTimeout(() => setNote(null), NOTE_MS)
@@ -331,7 +405,7 @@ function setNote(next: Note | null): void {
 }
 
 function status(): string {
-  if (note) return text[note]
+  if (note) return note
   if (!opened) return ''
   if (!opened.id) return text.statusNotCreated
   if (!titleInput.value.trim()) return text.statusTitleHeld
@@ -341,6 +415,7 @@ function status(): string {
 
 function draw(): void {
   boardTools.hidden = findBar.hidden = board.hidden = opened !== null
+  selectBar.hidden = opened !== null || selection === null
   taskTools.hidden = taskPage.hidden = opened === null
   drawNotice()
   if (opened) drawTask()
@@ -397,7 +472,7 @@ function drawBoard(): void {
   const now = today()
   const narrowed = active.length > 0 || query.trim() !== ''
   const tasks = matchingTasks().sort(compareTasks(sort))
-  let shown = tasks
+  shown = tasks
   calendar.hidden = view !== 'calendar'
   if (view === 'list') {
     noTasks.textContent = store.tasks.length ? text.noMatch : text.tasksEmpty
@@ -408,8 +483,23 @@ function drawBoard(): void {
       ? narrowed ? text.noMatchDay : text.dayEmpty
       : narrowed ? text.noMatchMonth : text.monthEmpty
   }
+  drawSelection()
   drawRows(shown, now)
   noTasks.hidden = !loaded || shown.length > 0
+}
+
+function drawSelection(): void {
+  const selecting = selection !== null
+  setLabel(selectButton, selecting ? text.cancel : text.select, selecting ? text.cancel : text.selectTitle)
+  selectButton.classList.toggle('done', selecting)
+  selectButton.disabled = !selecting && store.tasks.length === 0
+  taskList.classList.toggle('selecting', selecting)
+  const count = selectedTasks().length
+  const hidden = store.tasks.filter((task) => selection?.has(task.id)).length - count
+  selectAllButton.textContent = shown.length > 0 && count === shown.length ? text.selectNone : text.selectAll
+  selectAllButton.disabled = shown.length === 0
+  selectedCount.textContent = text.selectedCount(count, hidden)
+  deleteSelectedButton.disabled = count === 0
 }
 
 function drawFilters(active: ReturnType<typeof conditions>): void {
@@ -471,12 +561,8 @@ function columnNames(): HTMLElement {
 
 function taskRow(task: Task, now: Day): HTMLElement {
   const done = task.status === 'done'
-  const mark = element('button', `mark ${task.status}`)
+  const mark = element(selection ? 'span' : 'button', `mark ${task.status}`)
   mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARKS[task.status]}</svg>`
-  mark.dataset.key = `mark ${task.id}`
-  mark.title = done ? text.markOpen(task.title) : text.markDone(task.title)
-  mark.setAttribute('aria-label', mark.title)
-  mark.addEventListener('click', () => void toggleDone(task.id))
 
   const priority = element('span', 'priority-cell')
   priority.append(element('span', `priority ${task.priority}`), element('span', 'word', text.priorityNames[task.priority]))
@@ -497,10 +583,24 @@ function taskRow(task: Task, now: Day): HTMLElement {
   entry.title = facts.join('\n')
   entry.setAttribute('aria-label', facts.join(', '))
   entry.append(element('b', 'title', task.title), priority, due)
-  entry.addEventListener('click', () => openTask(store.get(task.id) ?? task))
 
   const row = element('li', done ? 'task done' : 'task')
-  row.append(mark, entry)
+  if (selection) {
+    const box = element('span', 'box')
+    box.innerHTML = TICK
+    entry.prepend(box, mark)
+    entry.setAttribute('role', 'checkbox')
+    entry.setAttribute('aria-checked', String(selection.has(task.id)))
+    entry.addEventListener('click', (event) => toggleSelected(task.id, event.shiftKey))
+    row.append(entry)
+  } else {
+    mark.dataset.key = `mark ${task.id}`
+    mark.title = done ? text.markOpen(task.title) : text.markDone(task.title)
+    mark.setAttribute('aria-label', mark.title)
+    mark.addEventListener('click', () => void toggleDone(task.id))
+    entry.addEventListener('click', () => openTask(store.get(task.id) ?? task))
+    row.append(mark, entry)
+  }
   return row
 }
 
@@ -545,6 +645,14 @@ newButton.addEventListener('click', () => openTask(null))
 filterButton.addEventListener('click', () => {
   filterPanel.hidden = !filterPanel.hidden
   draw()
+})
+selectButton.addEventListener('click', () => (selection ? stopSelecting() : startSelecting()))
+selectAllButton.addEventListener('click', toggleAll)
+deleteSelectedButton.addEventListener('click', () => askDelete(selectedTasks()))
+document.addEventListener('keydown', (event) => {
+  // Why the last condition: Escape empties the search and closes a menu.
+  if (event.key !== 'Escape' || !selection || opened || area.hidden || deleteDialog.open) return
+  if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) stopSelecting()
 })
 listButton.addEventListener('click', () => showView('list'))
 calendarButton.addEventListener('click', () => showView('calendar'))
@@ -595,11 +703,14 @@ clearDayButton.addEventListener('click', () => {
 
 backButton.addEventListener('click', () => void (opened?.id ? leaveTask() : closeTask(null)))
 createButton.addEventListener('click', () => void createTask())
-deleteButton.addEventListener('click', askDelete)
-byId('keep-task').addEventListener('click', () => deleteDialog.close())
-byId('confirm-delete').addEventListener('click', () => {
+deleteButton.addEventListener('click', () => {
+  const task = opened?.id ? store.get(opened.id) : undefined
+  if (task) askDelete([task])
+})
+keepButton.addEventListener('click', () => deleteDialog.close())
+confirmButton.addEventListener('click', () => {
   deleteDialog.close()
-  void deleteTask()
+  void deleteTasks(asked)
 })
 
 function fieldChanged(): void {

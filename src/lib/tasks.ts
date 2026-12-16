@@ -142,8 +142,10 @@ export class TaskStore {
     })
   }
 
-  remove(id: string): Promise<void> {
-    return this.change((tasks) => tasks.filter((task) => task.id !== id))
+  /** All of them or, when storage refuses, none. A task that is gone already is no error. */
+  remove(ids: readonly string[]): Promise<void> {
+    const leaving = new Set(ids)
+    return this.change((tasks) => tasks.filter((task) => !leaving.has(task.id)))
   }
 
   private change(edit: (tasks: readonly Task[]) => Task[]): Promise<void> {

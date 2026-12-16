@@ -36,7 +36,7 @@ test('done keeps the task; only delete takes it away, also after a restart', asy
   const b = await store.create({ ...NEW_TASK, title: 'b' })
   await store.update(a.id, { status: 'done' })
   assert.deepEqual(ids(store.tasks), [a.id, b.id])
-  await store.remove(b.id)
+  await store.remove([b.id])
   const next = open()
   await next.load()
   assert.deepEqual(ids(next.tasks), [a.id])
@@ -49,11 +49,42 @@ test('a write that fails leaves the stored list and the list on screen as they w
   storage.failAfter(0)
   await assert.rejects(store.update(made.id, { title: 'lost' }))
   await assert.rejects(store.create({ ...NEW_TASK, title: 'lost' }))
-  await assert.rejects(store.remove(made.id))
+  await assert.rejects(store.remove([made.id]))
   assert.deepEqual(store.tasks.map((item) => item.title), ['keep me'])
   const next = open()
   await next.load()
   assert.deepEqual(next.tasks.map((item) => item.title), ['keep me'])
+})
+
+test('several tasks leave in one write; the rest stays as another window left it', async () => {
+  const { storage, store, open } = setup()
+  for (const title of ['a', 'b', 'c', 'd']) await store.create({ ...NEW_TASK, title })
+  const other = open()
+  await other.remove(['t2'])
+  await other.update('t4', { title: 'd, changed', details: '- [x] kept' })
+  let writes = 0
+  const { set } = storage
+  storage.set = (key, value) => {
+    writes += 1
+    return set.call(storage, key, value)
+  }
+  await store.remove(['t1', 't2', 't3', 'never there'])
+  assert.equal(writes, 1)
+  assert.deepEqual(store.tasks.map((item) => [item.id, item.title, item.details]), [['t4', 'd, changed', '- [x] kept']])
+  const next = open()
+  await next.load()
+  assert.deepEqual(next.tasks, store.tasks)
+})
+
+test('when storage refuses, none of several tasks is deleted', async () => {
+  const { storage, store, open } = setup()
+  for (const title of ['a', 'b', 'c']) await store.create({ ...NEW_TASK, title })
+  storage.failAfter(0)
+  await assert.rejects(store.remove(['t1', 't2']))
+  assert.deepEqual(ids(store.tasks), ['t1', 't2', 't3'])
+  const next = open()
+  await next.load()
+  assert.deepEqual(ids(next.tasks), ['t1', 't2', 't3'])
 })
 
 test('a list that cannot be read is never replaced', async () => {
@@ -80,7 +111,7 @@ test('two windows: each change keeps the changes of the other, and a deleted tas
   const b = await other.create({ ...NEW_TASK, title: 'b' })
   await store.update(a.id, { status: 'done' })
   assert.deepEqual(ids(store.tasks), [a.id, b.id])
-  await store.remove(a.id)
+  await store.remove([a.id])
   await assert.rejects(other.update(a.id, { title: 'late' }), (error) => error instanceof TaskGoneError)
   assert.deepEqual(ids(other.tasks), [b.id])
 })
@@ -88,7 +119,7 @@ test('two windows: each change keeps the changes of the other, and a deleted tas
 test('changes that start together are all stored', async () => {
   const { store } = setup()
   await Promise.all(['a', 'b', 'c'].map((title) => store.create({ ...NEW_TASK, title })))
-  await Promise.all([store.update('t1', { status: 'done' }), store.remove('t2'), store.update('t3', { priority: 'low' })])
+  await Promise.all([store.update('t1', { status: 'done' }), store.remove(['t2']), store.update('t3', { priority: 'low' })])
   assert.deepEqual(store.tasks.map((item) => [item.title, item.status, item.priority]), [['a', 'done', 'none'], ['c', 'open', 'low']])
 })
 
@@ -111,7 +142,7 @@ test('tasks and prompts do not touch each other', async () => {
   const prompts = JSON.stringify([...storage.data])
   const made = await store.create({ ...NEW_TASK, title: 'x', details: '任务'.repeat(40_000) })
   assert.deepEqual((await pad.list()).map((entry) => entry.title), ['A prompt'])
-  await store.remove(made.id)
+  await store.remove([made.id])
   storage.data.delete('tasks')
   assert.equal(JSON.stringify([...storage.data]), prompts)
 })
