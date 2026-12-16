@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 Idea Pad is an Orca plugin with two areas in Orca's right sidebar:
 
 - **Prompt** gives long prompts a roomy place: you write, preview and keep them there, and then copy them into the chat of an agent. You do not have to review a long prompt by scrolling in a small input box.
-- **Tasks** is a light task list. A task has a status, a priority, a due date and details in Markdown, with steps that you can check. You can search, filter and sort the tasks, and see them in a list or in a calendar.
+- **Tasks** is a light task list. A task has a status, a priority, a due date and details in Markdown, with steps that you can check. You can search, filter and sort the tasks, see them in a list or in a calendar, and select several to delete them together.
 
 <p>
   <img src="docs/images/edit-en.png" width="270" alt="The editor in the dark theme, with the source of a prompt. The toolbar has History, New, Edit, Preview, Save and Copy.">
@@ -95,11 +95,20 @@ In a narrow panel, some buttons show only their icon. The tooltip names the butt
 | Filter | Filters by status, by priority, and by due date: no date, or one date. A task must meet every condition. The line under the filters shows the conditions. **Clear filters** removes all of them and does not change a task or the search. |
 | List | Shows each task as one row. In a narrow panel the priority is only a coloured dot, and the due date is always a short date, such as Dec 16; the tooltip of the row has all the words. |
 | Calendar | Shows how many tasks are due on each day of a month. Click a day to list only its tasks. Click it again, or click **Clear day**, to see the whole month. |
+| Select | Selects several tasks, to delete them together. See below. |
 | Delete task | On the page of a task. Asks first, and then deletes the task for good. Done tasks stay until you delete them. |
 
 The list and the calendar show the same tasks and use the same search, filters and order. The calendar adds the selected day to the filters. A task without a due date is only in the list. When a day is selected, a new task gets that day as its due date; you can change it.
 
 The details of a task are Markdown. **Edit** shows the source and **Preview** draws it, as for a prompt. Write a step as `- [ ] step`, and click its box in the preview to check it. The source then has `- [x] step`. Everything else in the source stays as it was.
+
+To delete several tasks:
+
+1. Click **Select**. A box comes before each task, and a click on a row now selects it and does not open it. Hold Shift and click to select every row from your last click to this one.
+2. **Select all** selects the tasks on screen. With a search, a filter or a day of the calendar, only the tasks that they show.
+3. Click **Delete**. The panel lists the titles and asks first. Then it deletes all of these tasks, or none when the storage refuses.
+
+Only tasks on screen are deleted. When a search, a filter or another month hides a selected task, the panel says how many are hidden, and **Delete** leaves them out. They are still selected when they come back. Click **Cancel** or press Escape to leave without a change.
 
 ## What is saved, and when
 
@@ -111,7 +120,7 @@ The details of a task are Markdown. **Edit** shows the source and **Preview** dr
 - You cannot delete a prompt yet.
 - **A new task** is saved when you click **Create**. **Cancel** drops it.
 - **Changes to a task** are autosaved at the same moments as a prompt, and when you click **Back** or select another area. There are no older versions. When you clear the title, the task keeps its old title.
-- The search, the filters, the order, the month and the selected day are not saved. They start fresh when the panel loads again.
+- The search, the filters, the order, the month, the selected day and the selected tasks are not saved. They start fresh when the panel loads again.
 
 Orca keeps the data on your computer, in the storage folder of the plugin.
 
@@ -137,7 +146,7 @@ The panel follows Orca. It is in Chinese when Orca's interface language is Chine
 | `orca-plugin.json` | The manifest: the panel, its icon and the access. |
 | `src/panel.html` | The layout and the styles. Each area is one `<section data-area="…">` with its own toolbar and pages. |
 | `src/panel.ts` | Draws the prompt area, changes between the areas, and follows the language and the theme. |
-| `src/tasks-area.ts` | Draws the tasks area: the list, the calendar, the search, the filters, the order and the page of one task. |
+| `src/tasks-area.ts` | Draws the tasks area: the list, the calendar, the search, the filters, the order, the select mode and the page of one task. |
 | `src/preview.ts` | Puts a Markdown preview on the page, for prompts and for tasks. |
 | `src/dom.ts` | Small helpers that both areas use. |
 | `src/lib/pad.ts` | The rules for drafts, saved prompts and the history. It has no DOM and no timers. |
