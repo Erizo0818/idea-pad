@@ -8,6 +8,22 @@
   "repository": "https://github.com/Erizo0818/idea-pad",
   "license": "MIT",
   "icon": "assets/icon.png",
+  "cover": {
+    "path": "docs/store/cover.png",
+    "alt": "Idea Pad: prompts and tasks in one roomy space, with the preview of a prompt next to a task calendar."
+  },
+  "screenshots": [
+    {
+      "path": "docs/store/prompt.png",
+      "alt": "The preview of a prompt, with headings, a list, a table and checkboxes, and the buttons History, Edit, Save and Copy.",
+      "caption": "Write and preview your prompts"
+    },
+    {
+      "path": "docs/store/calendar.png",
+      "alt": "The task calendar of December 2026. The 18th is selected, and its two tasks are listed under the month.",
+      "caption": "Plan tasks in the calendar view"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.291"
   },
