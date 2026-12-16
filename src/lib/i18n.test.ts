@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { reasonText, resolveLang, TEXT } from './i18n'
+import { dueText, fullDay, monthName, reasonText, resolveLang, TEXT } from './i18n'
 
 test('Chinese for every zh locale, English for the rest', () => {
   for (const locale of ['zh', 'zh-CN', 'ZH-Hant-TW', 'zh_CN']) assert.equal(resolveLang(locale), 'zh')
@@ -10,4 +10,22 @@ test('a full storage has its own sentence; other reasons stay as they are', () =
   assert.equal(reasonText(TEXT.zh, new Error('storage exceeds 5242880 bytes')), '插件的存储空间已满')
   assert.equal(reasonText(TEXT.en, new Error('storage exceeds the 1024-key limit')), 'the storage of the plugin is full')
   assert.equal(reasonText(TEXT.en, new Error('too many panel requests')), 'too many panel requests')
+})
+
+test('a due date near today has a name; a missed one says so, unless the task is done', () => {
+  const now = '2026-12-16'
+  assert.equal(dueText('en', '2026-12-16', now, false), 'Today')
+  assert.equal(dueText('en', '2026-12-17', now, false), 'Tomorrow')
+  assert.equal(dueText('en', '2026-12-15', now, false), 'Yesterday, overdue')
+  assert.equal(dueText('en', '2026-12-15', now, true), 'Yesterday')
+  assert.equal(dueText('en', '2026-12-20', now, false), 'Dec 20')
+  assert.equal(dueText('en', '2027-01-02', now, false), 'Jan 2, 2027')
+  assert.equal(dueText('zh', '2026-12-20', now, false), '12月20日')
+  assert.equal(dueText('zh', '2026-12-01', now, false), '12月1日（已逾期）')
+})
+
+test('months and days are named in the language of the panel', () => {
+  assert.equal(monthName('zh', '2026-12'), '2026年12月')
+  assert.equal(monthName('en', '2026-12'), 'December 2026')
+  assert.equal(fullDay('en', '2026-12-16'), 'Wednesday, December 16, 2026')
 })

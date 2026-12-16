@@ -1,0 +1,160 @@
+import { assert, test } from 'orca/testing'
+import { memoryStorage } from './memory-storage'
+import { Pad } from './pad'
+import { compareDue, compareTasks, conditions, filterTasks, NEW_TASK, NO_FILTER, TaskGoneError, TaskStore, type Task } from './tasks'
+import { ReadError } from './text-store'
+
+function setup(storage = memoryStorage()) {
+  let clock = 1_000
+  let ids = 0
+  const open = () => new TaskStore(storage, () => (clock += 1), () => `t${(ids += 1)}`)
+  return { storage, store: open(), open }
+}
+
+const task = (id: string, fields: Partial<Task> = {}): Task => ({ ...NEW_TASK, title: id, id, createdAt: 0, ...fields })
+const ids = (tasks: readonly Task[]): string[] => tasks.map((item) => item.id)
+
+test('a new task is open, has no priority and no due date', () => {
+  assert.deepEqual({ ...NEW_TASK }, { title: '', details: '', status: 'open', priority: 'none', due: '' })
+})
+
+test('tasks and their changes are there after a restart', async () => {
+  const { store, open } = setup()
+  await store.load()
+  assert.deepEqual(store.tasks, [])
+  const made = await store.create({ ...NEW_TASK, title: 'Write the notes', details: 'Line 1\nLine 2' })
+  await store.update(made.id, { status: 'in-progress', priority: 'high', due: '2026-12-20' })
+  const next = open()
+  await next.load()
+  assert.deepEqual(next.tasks, [{ id: 't1', createdAt: made.createdAt, title: 'Write the notes', details: 'Line 1\nLine 2', status: 'in-progress', priority: 'high', due: '2026-12-20' }])
+  assert.deepEqual(next.get('t1'), next.tasks[0])
+})
+
+test('done keeps the task; only delete takes it away, also after a restart', async () => {
+  const { store, open } = setup()
+  const a = await store.create({ ...NEW_TASK, title: 'a' })
+  const b = await store.create({ ...NEW_TASK, title: 'b' })
+  await store.update(a.id, { status: 'done' })
+  assert.deepEqual(ids(store.tasks), [a.id, b.id])
+  await store.remove(b.id)
+  const next = open()
+  await next.load()
+  assert.deepEqual(ids(next.tasks), [a.id])
+  assert.equal(next.get(a.id)?.status, 'done')
+})
+
+test('a write that fails leaves the stored list and the list on screen as they were', async () => {
+  const { storage, store, open } = setup()
+  const made = await store.create({ ...NEW_TASK, title: 'keep me' })
+  storage.failAfter(0)
+  await assert.rejects(store.update(made.id, { title: 'lost' }))
+  await assert.rejects(store.create({ ...NEW_TASK, title: 'lost' }))
+  await assert.rejects(store.remove(made.id))
+  assert.deepEqual(store.tasks.map((item) => item.title), ['keep me'])
+  const next = open()
+  await next.load()
+  assert.deepEqual(next.tasks.map((item) => item.title), ['keep me'])
+})
+
+test('a list that cannot be read is never replaced', async () => {
+  for (const damaged of [{ text: '[{"id":"t1"', updatedAt: 1 }, { text: '{}', updatedAt: 1 }, { text: '[null]', updatedAt: 1 }, 'not a text']) {
+    const storage = memoryStorage({ tasks: damaged })
+    const { store } = setup(storage)
+    await assert.rejects(store.load(), (error) => error instanceof ReadError)
+    await assert.rejects(store.create({ ...NEW_TASK, title: 'new' }), (error) => error instanceof ReadError)
+    assert.deepEqual(storage.data.get('tasks'), damaged)
+  }
+})
+
+test('a wrong value in one field does not hide the task', async () => {
+  const stored = [{ id: 't1', title: 'a', status: 'later', priority: 7, due: '2026-02-30' }]
+  const { store } = setup(memoryStorage({ tasks: { text: JSON.stringify(stored), updatedAt: 1 } }))
+  await store.load()
+  assert.deepEqual(store.tasks, [{ ...NEW_TASK, id: 't1', title: 'a', createdAt: 0 }])
+})
+
+test('two windows: each change keeps the changes of the other, and a deleted task stays deleted', async () => {
+  const { store, open } = setup()
+  const a = await store.create({ ...NEW_TASK, title: 'a' })
+  const other = open()
+  const b = await other.create({ ...NEW_TASK, title: 'b' })
+  await store.update(a.id, { status: 'done' })
+  assert.deepEqual(ids(store.tasks), [a.id, b.id])
+  await store.remove(a.id)
+  await assert.rejects(other.update(a.id, { title: 'late' }), (error) => error instanceof TaskGoneError)
+  assert.deepEqual(ids(other.tasks), [b.id])
+})
+
+test('changes that start together are all stored', async () => {
+  const { store } = setup()
+  await Promise.all(['a', 'b', 'c'].map((title) => store.create({ ...NEW_TASK, title })))
+  await Promise.all([store.update('t1', { status: 'done' }), store.remove('t2'), store.update('t3', { priority: 'low' })])
+  assert.deepEqual(store.tasks.map((item) => [item.title, item.status, item.priority]), [['a', 'done', 'none'], ['c', 'open', 'low']])
+})
+
+test('details over the limit of one message are stored whole', async () => {
+  const { store, open } = setup()
+  const details = '很长的内容 💡\n'.repeat(12_000)
+  await store.create({ ...NEW_TASK, title: 'long', details })
+  await store.create({ ...NEW_TASK, title: 'short' })
+  const next = open()
+  await next.load()
+  assert.equal(next.tasks[0]?.details, details)
+})
+
+test('tasks and prompts do not touch each other', async () => {
+  const { storage, store } = setup()
+  const pad = new Pad(storage, () => 5, () => 'p1')
+  await pad.open()
+  pad.text = 'A prompt'
+  await pad.save()
+  const prompts = JSON.stringify([...storage.data])
+  const made = await store.create({ ...NEW_TASK, title: 'x', details: '任务'.repeat(40_000) })
+  assert.deepEqual((await pad.list()).map((entry) => entry.title), ['A prompt'])
+  await store.remove(made.id)
+  storage.data.delete('tasks')
+  assert.equal(JSON.stringify([...storage.data]), prompts)
+})
+
+const sample = [
+  task('a', { status: 'open', priority: 'high', due: '2026-12-20' }),
+  task('b', { status: 'open', priority: 'none' }),
+  task('c', { status: 'in-progress', priority: 'high', due: '2026-12-20' }),
+  task('d', { status: 'done', priority: 'high' }),
+  task('e', { status: 'open', priority: 'high', due: '2026-12-21' })
+]
+
+test('every condition narrows the list; together they all have to be met', () => {
+  const by = (filter: Partial<typeof NO_FILTER>): string => ids(filterTasks(sample, { ...NO_FILTER, ...filter })).join('')
+  assert.equal(by({}), 'abcde')
+  assert.equal(by({ status: 'open' }), 'abe')
+  assert.equal(by({ status: 'done' }), 'd')
+  assert.equal(by({ priority: 'none' }), 'b')
+  assert.equal(by({ due: 'none' }), 'bd')
+  assert.equal(by({ due: 'day', day: '2026-12-20' }), 'ac')
+  assert.equal(by({ status: 'open', priority: 'high' }), 'ae')
+  assert.equal(by({ status: 'open', priority: 'high', due: 'day', day: '2026-12-20' }), 'a')
+  assert.equal(by({ status: 'done', due: 'day', day: '2026-12-20' }), '')
+})
+
+test('a date filter without a whole date is no condition yet', () => {
+  assert.deepEqual(conditions({ ...NO_FILTER, due: 'day' }), [])
+  assert.equal(filterTasks(sample, { ...NO_FILTER, due: 'day' }).length, 5)
+  assert.deepEqual(conditions({ status: 'open', priority: 'low', due: 'none', day: '' }), ['status', 'priority', 'due'])
+  // Left from an earlier choice.
+  assert.deepEqual(conditions({ ...NO_FILTER, day: '2026-12-20' }), [])
+})
+
+test('done tasks come last; then priority, due date, and the newest first', () => {
+  const list = [
+    task('done', { status: 'done', priority: 'high', due: '2026-01-01' }),
+    task('none-old', { createdAt: 1 }),
+    task('none-new', { createdAt: 2 }),
+    task('low', { priority: 'low', due: '2026-01-01' }),
+    task('high-undated', { priority: 'high' }),
+    task('high-late', { priority: 'high', due: '2026-12-21' }),
+    task('high-soon', { priority: 'high', due: '2026-12-20', status: 'in-progress' })
+  ]
+  assert.deepEqual(ids([...list].sort(compareTasks)), ['high-soon', 'high-late', 'high-undated', 'low', 'none-new', 'none-old', 'done'])
+  assert.deepEqual(ids([...list].sort((a, b) => compareDue(a, b) || compareTasks(a, b))).slice(0, 3), ['low', 'done', 'high-soon'])
+})
