@@ -227,9 +227,9 @@ async function alone<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
-async function toggleDone(task: Task): Promise<void> {
-  const status = task.status === 'done' ? 'open' : 'done'
-  await attempt('save', () => store.update(task.id, { status }), () => void toggleDone(task))
+async function toggleDone(id: string): Promise<void> {
+  const status = store.get(id)?.status === 'done' ? 'open' : 'done'
+  await attempt('save', () => store.update(id, { status }), () => void toggleDone(id))
 }
 
 /** Runs work on storage. False when it failed; the notice then says why. */
@@ -392,7 +392,7 @@ function drawRows(tasks: readonly Task[], now: Day): void {
       mark.dataset.key = `mark ${task.id}`
       mark.title = done ? text.markOpen(task.title) : text.markDone(task.title)
       mark.setAttribute('aria-label', mark.title)
-      mark.addEventListener('click', () => void toggleDone(task))
+      mark.addEventListener('click', () => void toggleDone(task.id))
 
       const meta = element('span', 'meta')
       meta.append(
@@ -414,6 +414,9 @@ function drawRows(tasks: readonly Task[], now: Day): void {
 
 /** Replaces the children, and keeps the focus on the one that stands for the same thing. */
 function redraw(parent: HTMLElement, children: HTMLElement[]): void {
+  // Why: the press of a first click gives the panel its focus, and the tasks are read again. The
+  // click is lost when its button is replaced before the release.
+  if (children.length === parent.children.length && children.every((child, index) => child.isEqualNode(parent.children[index]!))) return
   const focused = document.activeElement
   const key = focused instanceof HTMLElement && parent.contains(focused) ? focused.dataset.key : undefined
   parent.replaceChildren(...children)
