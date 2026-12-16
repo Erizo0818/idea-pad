@@ -594,6 +594,7 @@ function taskRow(task: Task, now: Day): HTMLElement {
     entry.prepend(box, mark)
     entry.setAttribute('role', 'checkbox')
     entry.setAttribute('aria-checked', String(selection.has(task.id)))
+    row.classList.toggle('selected', selection.has(task.id))
     entry.addEventListener('click', (event) => toggleSelected(task.id, event.shiftKey))
     row.append(entry)
   } else {

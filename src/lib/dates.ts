@@ -45,6 +45,12 @@ export function monthCells(month: Month): (Day | null)[] {
   return [...Array<null>(before).fill(null), ...days, ...Array<null>(after).fill(null)]
 }
 
+/** Why they are kept: it is slow to make one, and a list needs three for each row. */
+const formats = new Map<string, Intl.DateTimeFormat>()
+
 export function formatDay(locale: string, day: Day, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(utc(day))
+  const key = JSON.stringify([locale, options])
+  let format = formats.get(key)
+  if (!format) formats.set(key, (format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })))
+  return format.format(utc(day))
 }

@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { addMonths, daysBetween, isDay, monthCells, monthOf, today } from './dates'
+import { addMonths, daysBetween, formatDay, isDay, monthCells, monthOf, today } from './dates'
 
 test('today is the day on the clock of the reader, at both ends of the day', () => {
   assert.equal(today(new Date(2026, 11, 16, 0, 0, 1)), '2026-12-16')
@@ -38,4 +38,26 @@ test('a month is drawn in whole weeks from Monday', () => {
   assert.equal(monthCells('2027-08').indexOf('2027-08-01'), 6)
   assert.equal(monthCells('2027-08').length, 42)
   assert.equal(monthCells('9999-12').filter(Boolean).length, 31)
+})
+
+test('many days share one format, and each language and style has its own', () => {
+  const { DateTimeFormat } = Intl
+  let made = 0
+  Intl.DateTimeFormat = new Proxy(DateTimeFormat, {
+    construct: (target, args) => {
+      made += 1
+      return Reflect.construct(target, args)
+    }
+  })
+  try {
+    const days = monthCells('2031-03').filter((day) => day !== null)
+    const short = { month: 'short', day: 'numeric' } as const
+    assert.deepEqual(days.map((day) => formatDay('en-GB', day, short)), days.map((day) => `${Number(day.slice(8))} Mar`))
+    assert.equal(made, 1)
+    assert.equal(formatDay('de', '2031-03-05', short), '5. März')
+    assert.equal(formatDay('en-GB', '2031-03-05', { ...short, year: 'numeric' }), '5 Mar 2031')
+    assert.equal(made, 3)
+  } finally {
+    Intl.DateTimeFormat = DateTimeFormat
+  }
 })
