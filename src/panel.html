@@ -20,6 +20,7 @@
         --bad: var(--orca-destructive, #e40014);
         --spark: #d97706;
         --link: #2563eb;
+        --ok: #15803d;
         --sans: var(--orca-font-sans, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif);
         --mono: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
       }
@@ -37,6 +38,7 @@
         --bad: var(--orca-destructive, #ff6568);
         --spark: #fbbf24;
         --link: #60a5fa;
+        --ok: #4ade80;
       }
       * {
         box-sizing: border-box;
@@ -422,6 +424,425 @@
       #preview .ref {
         border-bottom: 1px dotted var(--mut);
       }
+
+      /* Tasks */
+      .seg.end {
+        margin-left: auto;
+      }
+      .btn.bad {
+        margin-left: auto;
+        color: var(--bad);
+      }
+      #create-task {
+        margin-left: auto;
+      }
+      .field {
+        min-width: 0;
+        display: block;
+      }
+      .field > span,
+      .part h2 {
+        margin: 0 0 3px;
+        display: block;
+        color: var(--mut);
+        font-size: 11px;
+        font-weight: 400;
+      }
+      .part h2 {
+        margin-bottom: 8px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--line);
+        color: var(--fg);
+        font-weight: 600;
+      }
+      :is(.field, .due-row) :is(select, input) {
+        width: 100%;
+        min-width: 0;
+        height: 28px;
+        padding: 0 6px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--bg);
+        color: inherit;
+        font: inherit;
+      }
+      .wrong {
+        margin: 4px 0 0;
+        color: var(--bad);
+      }
+      [aria-invalid='true'] {
+        border-color: var(--bad) !important;
+      }
+
+      #filters {
+        flex: none;
+        padding: 8px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+        gap: 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      #filter-day {
+        margin-top: 6px;
+      }
+      #active-filters {
+        flex: none;
+        padding: 5px 8px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 8px;
+        border-bottom: 1px solid var(--line);
+        background: var(--fill);
+      }
+      #active-filters span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .text-btn {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--link);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .text-btn:hover {
+        text-decoration: underline;
+      }
+
+      #calendar {
+        padding: 8px 8px 0;
+      }
+      .month-bar {
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      #month {
+        flex: 1;
+        min-width: 0;
+        font-size: 13px;
+      }
+      .week {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 2px;
+      }
+      #weekdays {
+        color: var(--mut);
+        font-size: 11px;
+        text-align: center;
+      }
+      .day {
+        height: 38px;
+        padding: 3px 0 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        line-height: 16px;
+      }
+      button.day {
+        cursor: pointer;
+      }
+      button.day:hover {
+        background: var(--soft);
+      }
+      .day[aria-current] .number {
+        min-width: 18px;
+        border-radius: 8px;
+        background: var(--main);
+        color: var(--on-main);
+      }
+      .day[aria-pressed='true'] {
+        border-color: var(--fg);
+        background: var(--fill);
+      }
+      .count {
+        min-width: 16px;
+        padding: 0 4px;
+        border-radius: 7px;
+        background: var(--fill);
+        font-size: 10px;
+        line-height: 14px;
+        text-align: center;
+      }
+      .day:is(:hover, [aria-pressed='true']) .count {
+        background: var(--bg);
+      }
+      .count.late {
+        color: var(--bad);
+        font-weight: 600;
+      }
+      .count.done {
+        color: var(--mut);
+      }
+      .scope {
+        margin-top: 8px;
+        padding-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 8px;
+        border-top: 1px solid var(--line);
+      }
+
+      #task-list {
+        margin: 0;
+        padding: 6px;
+        list-style: none;
+      }
+      #task-list:empty {
+        display: none;
+      }
+      .task {
+        display: flex;
+        align-items: flex-start;
+        border-radius: 5px;
+      }
+      .task:hover {
+        background: var(--soft);
+      }
+      .mark {
+        flex: none;
+        width: 28px;
+        height: 32px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--mut);
+        cursor: pointer;
+      }
+      .mark:hover {
+        color: var(--ok);
+      }
+      .mark svg {
+        width: 16px;
+        height: 16px;
+      }
+      .mark.in-progress {
+        color: var(--link);
+      }
+      .mark.done {
+        color: var(--ok);
+      }
+      .mark .half {
+        fill: currentColor;
+        stroke: none;
+      }
+      .mark .full {
+        fill: currentColor;
+      }
+      .mark .tick {
+        stroke: var(--bg);
+      }
+      .entry {
+        flex: 1;
+        min-width: 0;
+        padding: 6px 8px 6px 2px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+      .task b {
+        display: -webkit-box;
+        overflow: hidden;
+        font-size: 13px;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+      .task.done b {
+        color: var(--mut);
+        text-decoration: line-through;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 12px;
+        color: var(--mut);
+        font-size: 11px;
+      }
+      .priority::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        margin-right: 5px;
+        display: inline-block;
+        border: 1px solid var(--mut);
+        border-radius: 50%;
+      }
+      .priority.high::before {
+        border-color: var(--bad);
+        background: var(--bad);
+      }
+      .priority.normal::before {
+        border-color: var(--spark);
+        background: var(--spark);
+      }
+      .priority.low::before {
+        border-color: var(--link);
+        background: var(--link);
+      }
+      .task:not(.done) .priority:not(.none) {
+        color: var(--fg);
+      }
+      .due.late {
+        color: var(--bad);
+      }
+
+      #task-page {
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      #task-title {
+        width: 100%;
+        padding: 4px 6px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: transparent;
+        color: inherit;
+        font: 600 15px/1.5 var(--sans);
+      }
+      #task-title::placeholder,
+      #task-details::placeholder {
+        color: var(--mut);
+        font-weight: 400;
+      }
+      .parts {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .fields .wide {
+        grid-column: 1 / -1;
+      }
+      .due-row {
+        display: flex;
+        gap: 4px;
+      }
+      .due-row .btn {
+        height: 28px;
+      }
+      .part.grow {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #task-details {
+        flex: 1;
+        width: 100%;
+        min-height: 160px;
+        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        resize: none;
+        background: transparent;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      /* A wide panel has room for the properties beside the details. */
+      @media (width >= 520px) {
+        .parts {
+          flex-direction: row;
+        }
+        .part:not(.grow) {
+          flex: none;
+          width: 190px;
+        }
+        .fields {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (width < 305px) {
+        :is(#new-task, #filter) {
+          width: 26px;
+          padding: 0;
+          justify-content: center;
+        }
+        :is(#new-task, #filter) .label {
+          display: none;
+        }
+      }
+      @media (width < 260px) {
+        .fields {
+          grid-template-columns: 1fr;
+        }
+      }
+      /* The name of a month such as September needs a row of its own. */
+      @media (width < 240px) {
+        .month-bar {
+          flex-wrap: wrap;
+        }
+        #month {
+          flex-basis: 100%;
+        }
+      }
+      @media (width < 220px) {
+        .day {
+          height: 34px;
+        }
+        .count {
+          min-width: 12px;
+          padding: 0 2px;
+        }
+      }
+
+      dialog {
+        width: min(320px, 100% - 24px);
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.45);
+      }
+      dialog p {
+        margin: 0 0 4px;
+        overflow-wrap: anywhere;
+      }
+      #delete-question {
+        max-height: 30vh;
+        overflow: auto;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      dialog p + p {
+        color: var(--mut);
+      }
+      .answers {
+        margin-top: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+      .answers .bad {
+        margin: 0;
+        border-color: currentColor;
+      }
     </style>
   </head>
   <body>
@@ -433,6 +854,7 @@
       <div class="pick">
         <select id="area" data-label="area">
           <option value="prompt" data-text="prompt"></option>
+          <option value="tasks" data-text="tasks"></option>
           <option value="canvas" data-text="canvas"></option>
         </select>
       </div>
@@ -472,6 +894,102 @@
         <ul id="records"></ul>
         <p class="empty" id="no-records" data-text="historyEmpty"></p>
       </div>
+    </section>
+
+    <section class="area" data-area="tasks" hidden>
+      <div class="bar tools" id="board-tools" role="toolbar" data-label="tasks">
+        <button class="btn main" id="new-task">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span class="label"></span>
+        </button>
+        <button class="btn" id="filter" aria-controls="filters">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" /></svg>
+          <span class="label"></span>
+        </button>
+        <div class="seg end">
+          <button id="as-list" data-text="list"></button>
+          <button id="as-calendar" data-text="calendar"></button>
+        </div>
+      </div>
+      <div class="bar tools" id="task-tools" role="toolbar" data-label="tasks" hidden>
+        <button class="btn" id="leave-task">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+          <span class="label"></span>
+        </button>
+        <button class="btn bad" id="delete-task" data-text="deleteTask"></button>
+        <button class="btn main" id="create-task" data-text="create"></button>
+      </div>
+      <div class="notice" id="task-notice" role="alert" hidden><span></span><button class="btn" id="task-retry" data-text="retry"></button></div>
+
+      <!-- Both views, the list and the calendar, use the filters. -->
+      <div class="page" id="board">
+        <div id="filters" hidden>
+          <label class="field"><span data-text="status"></span><select id="filter-status"></select></label>
+          <label class="field"><span data-text="priority"></span><select id="filter-priority"></select></label>
+          <div class="field">
+            <span data-text="due"></span>
+            <select id="filter-due" data-label="due"></select>
+            <input id="filter-day" type="date" max="9999-12-31" data-label="filterDay" hidden />
+          </div>
+        </div>
+        <div id="active-filters" hidden><span></span><button class="text-btn" id="clear-filters" data-text="clearFilters"></button></div>
+        <div id="calendar" hidden>
+          <div class="month-bar">
+            <b id="month" aria-live="polite"></b>
+            <button class="btn" id="this-month" data-text="today"></button>
+            <button class="btn only" id="previous-month" data-label="previousMonth">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <button class="btn only" id="next-month" data-label="nextMonth">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+          <div class="week" id="weekdays" aria-hidden="true"></div>
+          <div class="week" id="days"></div>
+          <div class="scope"><b id="scope"></b><button class="text-btn" id="clear-day" data-text="clearDay"></button></div>
+        </div>
+        <ul id="task-list"></ul>
+        <p class="empty" id="no-tasks" role="status" hidden></p>
+      </div>
+
+      <div class="page" id="task-page" hidden>
+        <div>
+          <input id="task-title" type="text" data-label="taskTitle" aria-describedby="title-error" autocomplete="off" />
+          <p class="wrong" id="title-error" data-text="titleMissing" hidden></p>
+        </div>
+        <div class="parts">
+          <section class="part">
+            <h2 data-text="properties"></h2>
+            <div class="fields">
+              <label class="field"><span data-text="status"></span><select id="task-status"></select></label>
+              <label class="field"><span data-text="priority"></span><select id="task-priority"></select></label>
+              <div class="field wide">
+                <span data-text="due"></span>
+                <div class="due-row">
+                  <input id="task-due" type="date" max="9999-12-31" data-label="due" aria-describedby="due-error" />
+                  <button class="btn only" id="clear-due" data-label="clearDue">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                </div>
+                <p class="wrong" id="due-error" data-text="dueUnfinished" hidden></p>
+              </div>
+            </div>
+          </section>
+          <section class="part grow">
+            <h2 data-text="details"></h2>
+            <textarea id="task-details" data-label="details"></textarea>
+          </section>
+        </div>
+      </div>
+
+      <dialog id="delete-dialog" aria-labelledby="delete-question">
+        <p id="delete-question"></p>
+        <p data-text="confirmDeleteHint"></p>
+        <div class="answers">
+          <button class="btn" id="keep-task" data-text="cancel"></button>
+          <button class="btn bad" id="confirm-delete" data-text="deleteTask"></button>
+        </div>
+      </dialog>
     </section>
 
     <!-- Reserved. The canvas brings its own toolbar (`<div class="bar tools">`) and pages here. -->

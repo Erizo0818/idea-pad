@@ -5,6 +5,7 @@ import { formatTime, reasonText, resolveLang, TEXT, type Lang, type Text } from 
 import { renderMarkdown } from './lib/markdown'
 import { Pad, type Entry } from './lib/pad'
 import { ReadError } from './lib/text-store'
+import { tasksArea } from './tasks-area'
 
 const FLASH_MS = 1_600
 
@@ -58,7 +59,7 @@ function promptStatus(): string {
 }
 
 function drawStatus(): void {
-  statusText.textContent = areaPick.value === 'prompt' ? promptStatus() : ''
+  statusText.textContent = areaPick.value === 'prompt' ? promptStatus() : areaPick.value === 'tasks' ? tasksArea.status() : ''
   statusText.title = statusText.textContent
 }
 
@@ -164,6 +165,7 @@ function syncLang(): void {
   if (page === 'preview') drawPreview()
   drawRecords()
   draw()
+  tasksArea.setLang(lang)
 }
 
 /** Runs work that reads or writes storage. False when it failed; the notice then says why. */
@@ -287,10 +289,20 @@ source.addEventListener('input', () => {
   drawTools()
 })
 // Why: Orca closes a panel without a notice. A click outside the panel takes its focus first.
-for (const event of ['blur', 'pagehide']) window.addEventListener(event, () => void autosave())
+for (const event of ['blur', 'pagehide']) {
+  window.addEventListener(event, () => {
+    void autosave()
+    tasksArea.leave()
+  })
+}
+window.addEventListener('focus', () => {
+  if (areaPick.value === 'tasks') tasksArea.enter()
+})
 
 areaPick.addEventListener('change', () => {
   for (const area of document.querySelectorAll<HTMLElement>('[data-area]')) area.hidden = area.dataset.area !== areaPick.value
+  if (areaPick.value === 'tasks') tasksArea.enter()
+  else tasksArea.leave()
   drawStatus()
 })
 historyButton.addEventListener('click', () => (page === 'history' ? showPage('edit') : void openHistory()))
@@ -309,6 +321,7 @@ preview.addEventListener('click', (event) => {
   event.preventDefault()
   void openLink(link.href)
 })
+tasksArea.start(drawStatus)
 orca.on('theme', syncLang)
 syncLang()
 void start()
