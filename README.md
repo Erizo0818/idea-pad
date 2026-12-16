@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 Idea Pad is an Orca plugin with two areas in Orca's right sidebar:
 
 - **Prompt** gives long prompts a roomy place: you write, preview and keep them there, and then copy them into the chat of an agent. You do not have to review a long prompt by scrolling in a small input box.
-- **Tasks** is a light task list. A task has a status, a priority, a due date and details. You can filter the tasks, and see them in a list or in a calendar.
+- **Tasks** is a light task list. A task has a status, a priority, a due date and details in Markdown, with steps that you can check. You can search, filter and sort the tasks, and see them in a list or in a calendar.
 
 <p>
   <img src="docs/images/edit-en.png" width="270" alt="The editor in the dark theme, with the source of a prompt. The toolbar has History, New, Edit, Preview, Save and Copy.">
@@ -13,9 +13,9 @@ Idea Pad is an Orca plugin with two areas in Orca's right sidebar:
   <img src="docs/images/history-en.png" width="270" alt="The history page with six saved prompts. The one that is open is marked.">
 </p>
 <p>
-  <img src="docs/images/tasks-en.png" width="270" alt="The task list in the dark theme. Each row has a status mark, a title, a priority and a due date. One task is overdue.">
+  <img src="docs/images/tasks-en.png" width="270" alt="The task list in the dark theme. Each task is one row: the status mark and the title on the left, the priority and the due date in two columns on the right. One task is overdue.">
   <img src="docs/images/calendar-en.png" width="270" alt="The calendar of December 2026 in the light theme. The 18th is selected, and its two tasks are listed under the month.">
-  <img src="docs/images/task-en.png" width="270" alt="The page of one task, with its title, status, priority, due date and details.">
+  <img src="docs/images/task-en.png" width="270" alt="The page of one task, with its title, status, priority and due date, and the preview of its details. Two of the four steps are checked.">
 </p>
 
 The pictures use made-up data.
@@ -90,12 +90,16 @@ In a narrow panel, some buttons show only their icon. The tooltip names the butt
 
 | Part | What it does |
 | --- | --- |
-| Filter | Filters by status, by priority, and by due date: no date, or one date. A task must meet every condition. The line under the filters shows the conditions. **Clear filters** removes all of them and does not change a task. |
-| List | Shows every task. Tasks to do come first. Then the order is priority, due date, and the newest first. |
+| Search | Finds the tasks that have every word in the title or in the details. |
+| Order | Sorts by priority, due date, status, title or time of creation. The arrow reverses the order. Done tasks stay at the end, except in the order by status. In the order by due date, tasks without a date come after the others. |
+| Filter | Filters by status, by priority, and by due date: no date, or one date. A task must meet every condition. The line under the filters shows the conditions. **Clear filters** removes all of them and does not change a task or the search. |
+| List | Shows every task in one row. In a narrow panel the priority is only a coloured dot, and the date is digits; the tooltip of the row has all the words. |
 | Calendar | Shows how many tasks are due on each day of a month. Click a day to list only its tasks. Click it again, or click **Clear day**, to see the whole month. |
 | Delete task | On the page of a task. Asks first, and then deletes the task for good. Done tasks stay until you delete them. |
 
-The list and the calendar show the same tasks and use the same filters. The calendar adds the selected day to the filters. A task without a due date is only in the list. When a day is selected, a new task gets that day as its due date; you can change it.
+The list and the calendar show the same tasks and use the same search, filters and order. The calendar adds the selected day to the filters. A task without a due date is only in the list. When a day is selected, a new task gets that day as its due date; you can change it.
+
+The details of a task are Markdown. **Edit** shows the source and **Preview** draws it, as for a prompt. Write a step as `- [ ] step`, and click its box in the preview to check it. The source then has `- [x] step`. Everything else in the source stays as it was.
 
 ## What is saved, and when
 
@@ -107,16 +111,17 @@ The list and the calendar show the same tasks and use the same filters. The cale
 - You cannot delete a prompt yet.
 - **A new task** is saved when you click **Create**. **Cancel** drops it.
 - **Changes to a task** are autosaved at the same moments as a prompt, and when you click **Back** or select another area. There are no older versions. When you clear the title, the task keeps its old title.
-- The filters, the month and the selected day are not saved. They start fresh when the panel loads again.
+- The search, the filters, the order, the month and the selected day are not saved. They start fresh when the panel loads again.
 
 Orca keeps the data on your computer, in the storage folder of the plugin.
 
 ## Markdown
 
-The preview shows headings, lists, task lists, tables, quotes, code blocks, links, and bold, italic and struck text.
+Prompts and the details of tasks have the same preview. It shows headings, lists, task lists, tables, quotes, code blocks, links, and bold, italic and struck text.
 
-Three things differ from other Markdown previews, because prompts are not web pages:
+Four things differ from other Markdown previews, because prompts are not web pages:
 
+- Task boxes can be checked only in the details of a task. In the preview of a prompt they are read-only.
 - Tags such as `<context>` stay visible as text, and the Markdown between them is drawn. HTML in a prompt never runs.
 - One line break starts a new line.
 - Images show as links, because the panel has no network. Links to `http`, `https` and `mailto` addresses open through Orca, which can ask you first. Other links, such as file paths, only show their target in a tooltip.
@@ -132,14 +137,15 @@ The panel follows Orca. It is in Chinese when Orca's interface language is Chine
 | `orca-plugin.json` | The manifest: the panel, its icon and the access. |
 | `src/panel.html` | The layout and the styles. Each area is one `<section data-area="…">` with its own toolbar and pages. |
 | `src/panel.ts` | Draws the prompt area, changes between the areas, and follows the language and the theme. |
-| `src/tasks-area.ts` | Draws the tasks area: the list, the calendar, the filters and the page of one task. |
+| `src/tasks-area.ts` | Draws the tasks area: the list, the calendar, the search, the filters, the order and the page of one task. |
+| `src/preview.ts` | Puts a Markdown preview on the page, for prompts and for tasks. |
 | `src/dom.ts` | Small helpers that both areas use. |
 | `src/lib/pad.ts` | The rules for drafts, saved prompts and the history. It has no DOM and no timers. |
-| `src/lib/tasks.ts` | What a task is, the filters, the order, and how the tasks are stored. It has no DOM and no timers. |
+| `src/lib/tasks.ts` | What a task is, the search, the filters, the order, and how the tasks are stored. It has no DOM and no timers. |
 | `src/lib/dates.ts` | Days and months without a time zone, and the weeks of a month. |
 | `src/lib/autosave.ts` | The pause before an autosave. |
 | `src/lib/text-store.ts` | Stores long texts in parts. Orca refuses a panel message over 64 KB. |
-| `src/lib/markdown.ts` | Turns Markdown into HTML for the preview. |
+| `src/lib/markdown.ts` | Turns Markdown into HTML for the preview, and finds the place of a task box in the source. |
 | `src/lib/i18n.ts` | Every fixed text, in Chinese and in English. |
 | `src/vendor/marked.mjs` | The Markdown parser, copied without changes. |
 
