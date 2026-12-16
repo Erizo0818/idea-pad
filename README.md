@@ -2,12 +2,20 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Idea Pad is an Orca plugin. It gives long prompts a roomy place in Orca's right sidebar: you write, preview and keep them there, and then copy them into the chat of an agent. You do not have to review a long prompt by scrolling in a small input box.
+Idea Pad is an Orca plugin with two areas in Orca's right sidebar:
+
+- **Prompt** gives long prompts a roomy place: you write, preview and keep them there, and then copy them into the chat of an agent. You do not have to review a long prompt by scrolling in a small input box.
+- **Tasks** is a light task list. A task has a status, a priority, a due date and details. You can filter the tasks, and see them in a list or in a calendar.
 
 <p>
   <img src="docs/images/edit-en.png" width="270" alt="The editor in the dark theme, with the source of a prompt. The toolbar has History, New, Edit, Preview, Save and Copy.">
   <img src="docs/images/preview-en.png" width="270" alt="The preview of the same prompt in the light theme, with headings, a list, a table and the rules tags.">
   <img src="docs/images/history-en.png" width="270" alt="The history page with six saved prompts. The one that is open is marked.">
+</p>
+<p>
+  <img src="docs/images/tasks-en.png" width="270" alt="The task list in the dark theme. Each row has a status mark, a title, a priority and a due date. One task is overdue.">
+  <img src="docs/images/calendar-en.png" width="270" alt="The calendar of December 2026 in the light theme. The 18th is selected, and its two tasks are listed under the month.">
+  <img src="docs/images/task-en.png" width="270" alt="The page of one task, with its title, status, priority, due date and details.">
 </p>
 
 The pictures use made-up data.
@@ -54,12 +62,17 @@ orca plugin uninstall erizo0818.idea-pad
 
 ## Use
 
-1. Open the Idea Pad panel in Orca's right sidebar. Its icon is a note with a spark. You can also run `orca plugin open erizo0818.idea-pad`.
-2. Write a prompt. The text is saved as you type.
-3. Click **Save** when the prompt is ready. It goes into the history.
-4. Click **Copy**, and paste the prompt where you need it.
+Open the Idea Pad panel in Orca's right sidebar. Its icon is a note with a spark. You can also run `orca plugin open erizo0818.idea-pad`.
 
-The panel has two rows at the top. The menu in the first row selects the area: **Prompt** or **Canvas**. The second row is the toolbar of that area. The canvas is not built yet, so its area shows only a note.
+The panel has two rows at the top. The menu in the first row selects the area: **Prompt**, **Tasks** or **Canvas**. The second row is the toolbar of that area. The canvas is not built yet, so its area shows only a note.
+
+In a narrow panel, some buttons show only their icon. The tooltip names the button.
+
+### Prompts
+
+1. Write a prompt. The text is saved as you type.
+2. Click **Save** when the prompt is ready. It goes into the history.
+3. Click **Copy**, and paste the prompt where you need it.
 
 | Button | What it does |
 | --- | --- |
@@ -69,7 +82,20 @@ The panel has two rows at the top. The menu in the first row selects the area: *
 | Save | Puts the prompt into the history. |
 | Copy | Copies the Markdown source, also from the preview. |
 
-In a narrow panel, some buttons show only their icon. The tooltip names the button.
+### Tasks
+
+1. Click **New task**, give it a title, and click **Create**. A new task is Open, and has no priority and no due date, unless you set them.
+2. Click a task to see and change its title, status, priority, due date and details.
+3. Click the circle before a task to mark it as done. Click it again to open it again.
+
+| Part | What it does |
+| --- | --- |
+| Filter | Filters by status, by priority, and by due date: no date, or one date. A task must meet every condition. The line under the filters shows the conditions. **Clear filters** removes all of them and does not change a task. |
+| List | Shows every task. Tasks to do come first. Then the order is priority, due date, and the newest first. |
+| Calendar | Shows how many tasks are due on each day of a month. Click a day to list only its tasks. Click it again, or click **Clear day**, to see the whole month. |
+| Delete task | On the page of a task. Asks first, and then deletes the task for good. Done tasks stay until you delete them. |
+
+The list and the calendar show the same tasks and use the same filters. The calendar adds the selected day to the filters. A task without a due date is only in the list. When a day is selected, a new task gets that day as its due date; you can change it.
 
 ## What is saved, and when
 
@@ -79,6 +105,9 @@ In a narrow panel, some buttons show only their icon. The tooltip names the butt
 - An empty text does not replace a saved prompt. When you clear a saved prompt, the history keeps its last text until you write something new.
 - Autosave runs 0.8 seconds after you stop typing, at least every 3 seconds while you type, and when the panel loses the focus.
 - You cannot delete a prompt yet.
+- **A new task** is saved when you click **Create**. **Cancel** drops it.
+- **Changes to a task** are autosaved at the same moments as a prompt, and when you click **Back** or select another area. There are no older versions. When you clear the title, the task keeps its old title.
+- The filters, the month and the selected day are not saved. They start fresh when the panel loads again.
 
 Orca keeps the data on your computer, in the storage folder of the plugin.
 
@@ -102,8 +131,13 @@ The panel follows Orca. It is in Chinese when Orca's interface language is Chine
 | --- | --- |
 | `orca-plugin.json` | The manifest: the panel, its icon and the access. |
 | `src/panel.html` | The layout and the styles. Each area is one `<section data-area="…">` with its own toolbar and pages. |
-| `src/panel.ts` | Draws the panel, answers the buttons, and decides when to autosave. |
+| `src/panel.ts` | Draws the prompt area, changes between the areas, and follows the language and the theme. |
+| `src/tasks-area.ts` | Draws the tasks area: the list, the calendar, the filters and the page of one task. |
+| `src/dom.ts` | Small helpers that both areas use. |
 | `src/lib/pad.ts` | The rules for drafts, saved prompts and the history. It has no DOM and no timers. |
+| `src/lib/tasks.ts` | What a task is, the filters, the order, and how the tasks are stored. It has no DOM and no timers. |
+| `src/lib/dates.ts` | Days and months without a time zone, and the weeks of a month. |
+| `src/lib/autosave.ts` | The pause before an autosave. |
 | `src/lib/text-store.ts` | Stores long texts in parts. Orca refuses a panel message over 64 KB. |
 | `src/lib/markdown.ts` | Turns Markdown into HTML for the preview. |
 | `src/lib/i18n.ts` | Every fixed text, in Chinese and in English. |
@@ -113,8 +147,9 @@ To build the canvas, put its toolbar and its pages into the `canvas` section of 
 
 ## Known limits
 
-- The storage of an Orca plugin holds at most 5 MB and 1024 keys. A short prompt uses one key. When the storage is full, the panel says so and keeps your text on screen, so that you can still copy it.
-- When two Orca clients show the panel at the same time, the last write wins.
+- The storage of an Orca plugin holds at most 5 MB and 1024 keys. A short prompt uses one key, and all tasks together use one key while they are short. When the storage is full, the panel says so and keeps your text on screen, so that you can still copy it.
+- When two Orca clients show the panel at the same time, the last write of a prompt wins. Tasks are read again before each change, so only changes to the same field of the same task can replace each other.
+- Tasks have no reminders, no repeats and no archive, and they do not sync with other calendars.
 - Chromium is slow to paste thousands of lines into a text box at once. 2,000 lines took about 2 seconds in a test.
 
 ## Development
@@ -127,7 +162,7 @@ orca plugin dev load .
 
 The first `dev load` returns `approval_required`, with the access and a fingerprint. After you check the access, run it again with `--approve <fingerprint>`.
 
-The pictures of this README are in `docs/images/`. Orca installs a plugin from GitHub with every file of its repository except `.git`, so the pictures (about 0.5 MB) are in an installed copy too. The plugin does not load them.
+The pictures of this README are in `docs/images/`. Orca installs a plugin from GitHub with every file of its repository except `.git`, so the pictures (about 0.9 MB) are in an installed copy too. The plugin does not load them.
 
 ### Type check
 
