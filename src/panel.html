@@ -482,6 +482,65 @@
         border-color: var(--bad) !important;
       }
 
+      #board-tools {
+        padding-bottom: 0;
+        border-bottom: 0;
+      }
+      .with-icon {
+        flex: none;
+        position: relative;
+        display: flex;
+      }
+      .with-icon.grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .with-icon svg {
+        position: absolute;
+        left: 7px;
+        top: 7px;
+        width: 12px;
+        height: 12px;
+        color: var(--mut);
+        pointer-events: none;
+      }
+      .with-icon :is(input, select) {
+        width: 100%;
+        min-width: 0;
+        height: 26px;
+        padding: 0 6px 0 24px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--bg);
+        color: inherit;
+        font: inherit;
+      }
+      .with-icon input::placeholder {
+        color: var(--mut);
+      }
+      .with-icon select {
+        appearance: none;
+        cursor: pointer;
+      }
+      .with-icon select:hover {
+        background: var(--soft);
+      }
+      #reverse[aria-pressed='true'] svg {
+        transform: rotate(180deg);
+      }
+      /* The menu of the order keeps its icon. Its tooltip names it. */
+      @media (width < 260px) {
+        .with-icon select {
+          width: 26px;
+          padding: 0;
+          color: transparent;
+        }
+        .with-icon option {
+          background: var(--bg);
+          color: var(--fg);
+        }
+      }
+
       #filters {
         flex: none;
         padding: 8px;
@@ -490,8 +549,29 @@
         gap: 8px;
         border-bottom: 1px solid var(--line);
       }
-      #filter-day {
-        margin-top: 6px;
+      .due-filter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .due-filter > span {
+        flex-basis: 100%;
+        margin-bottom: -3px;
+      }
+      .due-filter > :is(select, input) {
+        flex: 1 1 120px;
+        min-width: 0;
+      }
+      /* A whole date does not fit in a third of a narrow panel. */
+      @media (width < 420px) {
+        .due-filter:has(> #filter-day:not([hidden])) {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (width < 320px) {
+        .due-filter {
+          grid-column: 1 / -1;
+        }
       }
       #active-filters {
         flex: none;
@@ -600,26 +680,41 @@
         border-top: 1px solid var(--line);
       }
 
+      /* One grid for all rows, so that the columns line up. Each is as wide as its longest text. */
       #task-list {
         margin: 0;
-        padding: 6px;
+        padding: 4px 6px;
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto auto;
         list-style: none;
       }
       #task-list:empty {
         display: none;
       }
+      :is(.heads, .task, .entry) {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: subgrid;
+        align-items: center;
+      }
+      .heads {
+        padding-bottom: 2px;
+        border-bottom: 1px solid var(--line);
+        color: var(--mut);
+        font-size: 11px;
+      }
+      .heads .title {
+        grid-column: 2;
+      }
       .task {
-        display: flex;
-        align-items: flex-start;
         border-radius: 5px;
       }
       .task:hover {
         background: var(--soft);
       }
       .mark {
-        flex: none;
         width: 28px;
-        height: 32px;
+        height: 30px;
         padding: 0;
         display: grid;
         place-items: center;
@@ -653,61 +748,91 @@
         stroke: var(--bg);
       }
       .entry {
-        flex: 1;
-        min-width: 0;
-        padding: 6px 8px 6px 2px;
+        grid-column: 2 / -1;
+        height: 30px;
+        padding: 0;
         border: 0;
         border-radius: 5px;
         background: transparent;
         text-align: left;
         cursor: pointer;
       }
-      .task b {
-        display: -webkit-box;
+      .entry .title {
         overflow: hidden;
         font-size: 13px;
         font-weight: 500;
-        overflow-wrap: anywhere;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
-      .task.done b {
+      :is(.priority-cell, .due) {
+        padding-left: 12px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .due {
+        padding-right: 6px;
+      }
+      .entry :is(.priority-cell, .due) {
+        font-size: 12px;
+      }
+      .entry .due,
+      .entry .priority.none + .word,
+      .task.done .entry {
         color: var(--mut);
+      }
+      .task.done .title {
         text-decoration: line-through;
       }
-      .meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0 12px;
-        color: var(--mut);
-        font-size: 11px;
-      }
-      .priority::before {
-        content: '';
-        width: 7px;
-        height: 7px;
-        margin-right: 5px;
-        display: inline-block;
+      .priority {
+        flex: none;
+        width: 8px;
+        height: 8px;
         border: 1px solid var(--mut);
         border-radius: 50%;
       }
-      .priority.high::before {
+      .priority.high {
         border-color: var(--bad);
         background: var(--bad);
       }
-      .priority.normal::before {
+      .priority.normal {
         border-color: var(--spark);
         background: var(--spark);
       }
-      .priority.low::before {
+      .priority.low {
         border-color: var(--link);
         background: var(--link);
       }
-      .task:not(.done) .priority:not(.none) {
-        color: var(--fg);
-      }
-      .due.late {
+      .entry .due.late {
         color: var(--bad);
+      }
+      .due svg {
+        width: 12px;
+        height: 12px;
+        margin-right: -1px;
+      }
+      .tiny {
+        display: none;
+      }
+      /* A narrow panel keeps one row for a task: the priority is a dot, and then the date is digits. */
+      @media (width < 320px) {
+        .heads,
+        .priority-cell .word {
+          display: none;
+        }
+      }
+      @media (width < 260px) {
+        .long {
+          display: none;
+        }
+        .tiny {
+          display: inline;
+        }
+        :is(.priority-cell, .due) {
+          padding-left: 8px;
+          gap: 3px;
+        }
       }
 
       #task-page {
@@ -931,6 +1056,19 @@
           <button id="as-calendar" data-text="calendar"></button>
         </div>
       </div>
+      <div class="bar" id="find-bar" role="search">
+        <div class="with-icon grow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></svg>
+          <input id="search" type="search" data-label="search" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="with-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h5" /></svg>
+          <select id="sort" data-label="sortBy"></select>
+        </div>
+        <button class="btn only" id="reverse" data-label="reverse">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+        </button>
+      </div>
       <div class="bar tools" id="task-tools" role="toolbar" data-label="tasks" hidden>
         <button class="btn" id="leave-task">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
@@ -946,7 +1084,7 @@
         <div id="filters" hidden>
           <label class="field"><span data-text="status"></span><select id="filter-status"></select></label>
           <label class="field"><span data-text="priority"></span><select id="filter-priority"></select></label>
-          <div class="field">
+          <div class="field due-filter">
             <span data-text="due"></span>
             <select id="filter-due" data-label="due"></select>
             <input id="filter-day" type="date" max="9999-12-31" data-label="filterDay" hidden />

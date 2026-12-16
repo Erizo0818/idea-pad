@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { memoryStorage } from './memory-storage'
 import { Pad } from './pad'
-import { compareDue, compareTasks, conditions, filterTasks, NEW_TASK, NO_FILTER, TaskGoneError, TaskStore, type Task } from './tasks'
+import { compareTasks, conditions, DEFAULT_SORT, filterTasks, NEW_TASK, NO_FILTER, searchTasks, TaskGoneError, TaskStore, type Sort, type Task } from './tasks'
 import { ReadError } from './text-store'
 
 function setup(storage = memoryStorage()) {
@@ -155,6 +155,37 @@ test('done tasks come last; then priority, due date, and the newest first', () =
     task('high-late', { priority: 'high', due: '2026-12-21' }),
     task('high-soon', { priority: 'high', due: '2026-12-20', status: 'in-progress' })
   ]
-  assert.deepEqual(ids([...list].sort(compareTasks)), ['high-soon', 'high-late', 'high-undated', 'low', 'none-new', 'none-old', 'done'])
-  assert.deepEqual(ids([...list].sort((a, b) => compareDue(a, b) || compareTasks(a, b))).slice(0, 3), ['low', 'done', 'high-soon'])
+  assert.deepEqual(ids([...list].sort(compareTasks(DEFAULT_SORT))), ['high-soon', 'high-late', 'high-undated', 'low', 'none-new', 'none-old', 'done'])
+})
+
+test('each order, and its other direction, keeps done and undated tasks at the end', () => {
+  const list = [
+    task('b10', { title: '任务 10', priority: 'low', due: '2026-12-20', createdAt: 1 }),
+    task('a2', { title: '任务 2', priority: 'high', due: '2026-12-25', createdAt: 2, status: 'in-progress' }),
+    task('zh', { title: '按拼音', createdAt: 3 }),
+    task('done', { title: 'Aaa', priority: 'high', due: '2026-12-01', createdAt: 4, status: 'done' })
+  ]
+  const by = (key: Sort['key'], reversed = false): string => ids([...list].sort(compareTasks({ key, reversed }))).join(' ')
+  assert.equal(by('priority'), 'a2 b10 zh done')
+  assert.equal(by('priority', true), 'zh b10 a2 done')
+  assert.equal(by('due'), 'b10 a2 zh done')
+  assert.equal(by('due', true), 'a2 b10 zh done')
+  assert.equal(by('title'), 'zh a2 b10 done')
+  assert.equal(by('title', true), 'b10 a2 zh done')
+  assert.equal(by('created'), 'zh a2 b10 done')
+  assert.equal(by('created', true), 'b10 a2 zh done')
+  assert.equal(by('status'), 'a2 b10 zh done')
+  assert.equal(by('status', true), 'done b10 zh a2')
+})
+
+test('a search finds every word in the title or the details, whatever the case', () => {
+  const list = [task('a', { title: 'Fix the Login page', details: '- [ ] 看日志' }), task('b', { title: '修复登录', details: 'login flicker' }), task('c', { title: 'Other' })]
+  const found = (query: string): string => ids(searchTasks(list, query)).join('')
+  assert.equal(found(''), 'abc')
+  assert.equal(found('   '), 'abc')
+  assert.equal(found('LOGIN'), 'ab')
+  assert.equal(found('login 日志'), 'a')
+  assert.equal(found('登录'), 'b')
+  assert.equal(found('login nothing'), '')
+  assert.equal(found('[ ]'), 'a')
 })

@@ -1,6 +1,6 @@
 // Every fixed text the panel shows, in Chinese and in English.
 import { daysBetween, formatDay, type Day, type Month } from './dates'
-import type { Priority, Status } from './tasks'
+import type { Priority, SortKey, Status } from './tasks'
 
 export type Lang = 'zh' | 'en'
 
@@ -79,6 +79,11 @@ const zh = {
   filterDay: '要筛选的日期',
   condition: (name: string, value: string): string => `${name}：${value}`,
   clearFilters: '清除筛选',
+  search: '搜索标题和详细内容',
+  searchHint: '搜索',
+  sortBy: '排序方式',
+  sortNames: { priority: '优先级', due: '截止日期', status: '状态', title: '标题', created: '创建时间' } as Record<SortKey, string>,
+  reverse: '倒序',
 
   previousMonth: '上个月',
   nextMonth: '下个月',
@@ -88,9 +93,9 @@ const zh = {
   clearDay: '取消选择',
 
   tasksEmpty: '还没有任务。点“新建任务”添加第一条。',
-  noMatch: '没有符合筛选条件的任务。',
-  noMatchMonth: '这个月没有符合筛选条件的任务。',
-  noMatchDay: '这一天没有符合筛选条件的任务。',
+  noMatch: '没有符合搜索或筛选条件的任务。',
+  noMatchMonth: '这个月没有符合搜索或筛选条件的任务。',
+  noMatchDay: '这一天没有符合搜索或筛选条件的任务。',
   monthEmpty: '这个月没有到期的任务。',
   dayEmpty: '这一天没有到期的任务。',
 
@@ -101,7 +106,7 @@ const zh = {
   statusTitleHeld: '标题为空，保留原标题',
   statusTaskSaved: '已自动保存',
   statusCreated: '任务已创建',
-  statusCreatedFiltered: '已创建，但不符合当前筛选',
+  statusCreatedFiltered: '已创建，但不符合当前搜索或筛选',
   statusCreatedUndated: '已创建，在列表中查看',
   statusDeleted: '任务已删除',
 
@@ -184,6 +189,11 @@ const en: typeof zh = {
   filterDay: 'The date to filter by',
   condition: (name, value) => `${name}: ${value}`,
   clearFilters: 'Clear filters',
+  search: 'Search titles and details',
+  searchHint: 'Search',
+  sortBy: 'Sort by',
+  sortNames: { priority: 'Priority', due: 'Due date', status: 'Status', title: 'Title', created: 'Created' },
+  reverse: 'Reverse the order',
 
   previousMonth: 'Previous month',
   nextMonth: 'Next month',
@@ -193,9 +203,9 @@ const en: typeof zh = {
   clearDay: 'Clear day',
 
   tasksEmpty: 'No tasks yet. Click New task to add the first one.',
-  noMatch: 'No task matches the filters.',
-  noMatchMonth: 'No task of this month matches the filters.',
-  noMatchDay: 'No task of this day matches the filters.',
+  noMatch: 'No task matches the search or the filters.',
+  noMatchMonth: 'No task of this month matches the search or the filters.',
+  noMatchDay: 'No task of this day matches the search or the filters.',
   monthEmpty: 'No task is due this month.',
   dayEmpty: 'No task is due on this day.',
 
@@ -206,7 +216,7 @@ const en: typeof zh = {
   statusTitleHeld: 'Empty title: the old one stays',
   statusTaskSaved: 'Autosaved',
   statusCreated: 'Task created',
-  statusCreatedFiltered: 'Created, but the filters hide it',
+  statusCreatedFiltered: 'Created, but the search or the filters hide it',
   statusCreatedUndated: 'Created. See it in the list',
   statusDeleted: 'Task deleted',
 
@@ -258,4 +268,10 @@ export function dueText(lang: Lang, due: Day, now: Day, done: boolean): string {
   const away = daysBetween(now, due)
   const day = away === 0 ? text.today : away === 1 ? text.tomorrow : away === -1 ? text.yesterday : shortDay(lang, due, now)
   return away < 0 && !done ? text.overdue(day) : day
+}
+
+/** Digits only, for a narrow panel. */
+export function tinyDay(lang: Lang, day: Day, now: Day): string {
+  const year = day.slice(0, 4) === now.slice(0, 4) ? undefined : '2-digit'
+  return formatDay(TEXT[lang].htmlLang, day, { year, month: 'numeric', day: 'numeric' })
 }

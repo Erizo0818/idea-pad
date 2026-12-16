@@ -2,19 +2,23 @@
 import { byId, isBusy, NOTE_MS, RETRY_MS, setLabel } from './dom'
 import { AutosaveTimer } from './lib/autosave'
 import { addMonths, isDay, monthCells, monthOf, today, type Day, type Month } from './lib/dates'
-import { dueText, fullDay, monthName, reasonText, shortDay, TEXT, weekdayName, type Lang, type Text } from './lib/i18n'
+import { dueText, fullDay, monthName, reasonText, shortDay, TEXT, tinyDay, weekdayName, type Lang, type Text } from './lib/i18n'
 import {
-  compareDue,
   compareTasks,
   conditions,
+  DEFAULT_SORT,
   filterTasks,
   NEW_TASK,
   NO_FILTER,
   PRIORITIES,
+  searchTasks,
+  SORT_KEYS,
   STATUSES,
   TaskGoneError,
   TaskStore,
   type Filter,
+  type Sort,
+  type SortKey,
   type Status,
   type Task,
   type TaskFields
@@ -32,6 +36,10 @@ const newButton = byId<HTMLButtonElement>('new-task')
 const filterButton = byId<HTMLButtonElement>('filter')
 const listButton = byId<HTMLButtonElement>('as-list')
 const calendarButton = byId<HTMLButtonElement>('as-calendar')
+const findBar = byId('find-bar')
+const searchInput = byId<HTMLInputElement>('search')
+const sortPick = byId<HTMLSelectElement>('sort')
+const reverseButton = byId<HTMLButtonElement>('reverse')
 const taskTools = byId('task-tools')
 const backButton = byId<HTMLButtonElement>('leave-task')
 const deleteButton = byId<HTMLButtonElement>('delete-task')
@@ -77,6 +85,8 @@ const MARKS: Record<Status, string> = {
   done: '<circle class="full" cx="12" cy="12" r="9"/><path class="tick" d="M8 12.3l2.8 2.8L16 9.5"/>'
 }
 
+const LATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
+
 const store = new TaskStore(orca.storage)
 const autosave = new AutosaveTimer(() => void saveTask())
 let lang: Lang = 'en'
@@ -88,6 +98,8 @@ let note: Note | null = null
 let noteTimer: ReturnType<typeof setTimeout> | undefined
 
 let filter: Filter = { ...NO_FILTER }
+let query = ''
+let sort: Sort = { ...DEFAULT_SORT }
 let view: 'list' | 'calendar' = 'list'
 let month: Month = monthOf(today())
 let chosenDay: Day | null = null
@@ -242,8 +254,8 @@ async function createTask(): Promise<void> {
   let id = ''
   const created = await alone(() => attempt('save', async () => void (id = (await store.create(fields)).id), () => void createTask()))
   if (!created) return
-  const filtered = filterTasks(store.tasks, filter).every((task) => task.id !== id)
-  closeTask(filtered ? 'statusCreatedFiltered' : view === 'calendar' && !fields.due ? 'statusCreatedUndated' : 'statusCreated', id)
+  const hidden = matchingTasks().every((task) => task.id !== id)
+  closeTask(hidden ? 'statusCreatedFiltered' : view === 'calendar' && !fields.due ? 'statusCreatedUndated' : 'statusCreated', id)
 }
 
 function askDelete(): void {
@@ -328,7 +340,7 @@ function status(): string {
 }
 
 function draw(): void {
-  boardTools.hidden = board.hidden = opened !== null
+  boardTools.hidden = findBar.hidden = board.hidden = opened !== null
   taskTools.hidden = taskPage.hidden = opened === null
   drawNotice()
   if (opened) drawTask()
@@ -366,6 +378,9 @@ function drawTask(): void {
   viewDetailsButton.setAttribute('aria-pressed', String(previewed !== null))
 }
 
+/** The tasks that the list and the calendar show: the search and every filter let them through. */
+const matchingTasks = (): Task[] => searchTasks(filterTasks(store.tasks, filter), query)
+
 function drawBoard(): void {
   const active = conditions(filter)
   setLabel(newButton, text.newTask, text.newTask)
@@ -374,23 +389,27 @@ function drawBoard(): void {
   filterButton.setAttribute('aria-expanded', String(!filterPanel.hidden))
   listButton.setAttribute('aria-pressed', String(view === 'list'))
   calendarButton.setAttribute('aria-pressed', String(view === 'calendar'))
+  sortPick.value = sort.key
+  sortPick.title = text.condition(text.sortBy, text.sortNames[sort.key])
+  reverseButton.setAttribute('aria-pressed', String(sort.reversed))
   drawFilters(active)
 
   const now = today()
-  const tasks = filterTasks(store.tasks, filter).sort(compareTasks)
+  const narrowed = active.length > 0 || query.trim() !== ''
+  const tasks = matchingTasks().sort(compareTasks(sort))
+  let shown = tasks
   calendar.hidden = view !== 'calendar'
   if (view === 'list') {
-    drawRows(tasks, now)
     noTasks.textContent = store.tasks.length ? text.noMatch : text.tasksEmpty
   } else {
-    const shown = tasks.filter((task) => (chosenDay ? task.due === chosenDay : task.due !== '' && monthOf(task.due) === month))
+    shown = tasks.filter((task) => (chosenDay ? task.due === chosenDay : task.due !== '' && monthOf(task.due) === month))
     drawCalendar(tasks, shown.length, now)
-    drawRows(chosenDay ? shown : shown.sort((a, b) => compareDue(a, b) || compareTasks(a, b)), now)
     noTasks.textContent = chosenDay
-      ? active.length ? text.noMatchDay : text.dayEmpty
-      : active.length ? text.noMatchMonth : text.monthEmpty
+      ? narrowed ? text.noMatchDay : text.dayEmpty
+      : narrowed ? text.noMatchMonth : text.monthEmpty
   }
-  noTasks.hidden = !loaded || taskList.childElementCount > 0
+  drawRows(shown, now)
+  noTasks.hidden = !loaded || shown.length > 0
 }
 
 function drawFilters(active: ReturnType<typeof conditions>): void {
@@ -439,33 +458,50 @@ function drawCalendar(tasks: readonly Task[], count: number, now: Day): void {
 }
 
 function drawRows(tasks: readonly Task[], now: Day): void {
-  redraw(
-    taskList,
-    tasks.map((task) => {
-      const done = task.status === 'done'
-      const mark = element('button', `mark ${task.status}`)
-      mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARKS[task.status]}</svg>`
-      mark.dataset.key = `mark ${task.id}`
-      mark.title = done ? text.markOpen(task.title) : text.markDone(task.title)
-      mark.setAttribute('aria-label', mark.title)
-      mark.addEventListener('click', () => void toggleDone(task.id))
+  redraw(taskList, tasks.length ? [columnNames(), ...tasks.map((task) => taskRow(task, now))] : [])
+}
 
-      const meta = element('span', 'meta')
-      meta.append(
-        element('span', `priority ${task.priority}`, text.priorityLabels[task.priority]),
-        element('span', task.due && task.due < now && !done ? 'due late' : 'due', task.due ? dueText(lang, task.due, now, done) : text.dueNone)
-      )
-      const open = element('button', 'entry')
-      open.dataset.key = `open ${task.id}`
-      open.title = `${task.title}\n${text.condition(text.status, text.statusNames[task.status])}`
-      open.append(element('b', '', task.title), meta)
-      open.addEventListener('click', () => openTask(store.get(task.id) ?? task))
+/** For the eye only: the label of a row says what each value is. */
+function columnNames(): HTMLElement {
+  const names = element('li', 'heads')
+  names.setAttribute('aria-hidden', 'true')
+  names.append(element('span', 'title', text.sortNames.title), element('span', 'priority-cell', text.priority), element('span', 'due', text.due))
+  return names
+}
 
-      const row = element('li', done ? 'task done' : 'task')
-      row.append(mark, open)
-      return row
-    })
-  )
+function taskRow(task: Task, now: Day): HTMLElement {
+  const done = task.status === 'done'
+  const mark = element('button', `mark ${task.status}`)
+  mark.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARKS[task.status]}</svg>`
+  mark.dataset.key = `mark ${task.id}`
+  mark.title = done ? text.markOpen(task.title) : text.markDone(task.title)
+  mark.setAttribute('aria-label', mark.title)
+  mark.addEventListener('click', () => void toggleDone(task.id))
+
+  const priority = element('span', 'priority-cell')
+  priority.append(element('span', `priority ${task.priority}`), element('span', 'word', text.priorityNames[task.priority]))
+  const late = task.due !== '' && task.due < now && !done
+  const due = element('span', late ? 'due late' : 'due')
+  if (late) due.innerHTML = LATE
+  if (task.due) due.append(element('span', 'long', dueText(lang, task.due, now, true)), element('span', 'tiny', tinyDay(lang, task.due, now)))
+  else due.append('–')
+
+  const entry = element('button', 'entry')
+  entry.dataset.key = `open ${task.id}`
+  const facts = [
+    task.title,
+    text.statusNames[task.status],
+    text.priorityLabels[task.priority],
+    task.due ? text.condition(text.due, dueText(lang, task.due, now, done)) : text.dueNone
+  ]
+  entry.title = facts.join('\n')
+  entry.setAttribute('aria-label', facts.join(', '))
+  entry.append(element('b', 'title', task.title), priority, due)
+  entry.addEventListener('click', () => openTask(store.get(task.id) ?? task))
+
+  const row = element('li', done ? 'task done' : 'task')
+  row.append(mark, entry)
+  return row
 }
 
 /** Replaces the children, and keeps the focus on the one that stands for the same thing. */
@@ -524,6 +560,27 @@ dayFilter.addEventListener('input', () => setFilter({ day: isDay(dayFilter.value
 clearFiltersButton.addEventListener('click', () => {
   setFilter(NO_FILTER)
   filterButton.focus()
+})
+
+function searchFor(next: string): void {
+  if (next === query) return
+  query = next
+  draw()
+  board.scrollTop = 0
+}
+
+// Why `isComposing`: the letters of a Chinese word that is not chosen yet are no search.
+searchInput.addEventListener('input', (event) => {
+  if (!(event instanceof InputEvent && event.isComposing)) searchFor(searchInput.value)
+})
+searchInput.addEventListener('compositionend', () => searchFor(searchInput.value))
+sortPick.addEventListener('change', () => {
+  sort = { key: sortPick.value as SortKey, reversed: false }
+  draw()
+})
+reverseButton.addEventListener('click', () => {
+  sort = { ...sort, reversed: !sort.reversed }
+  draw()
 })
 
 byId('previous-month').addEventListener('click', () => showMonth(addMonths(month, -1)))
@@ -599,6 +656,9 @@ export const tasksArea = {
     fillSelect(statusFilter, [['all', text.all], ...statuses])
     fillSelect(priorityFilter, [['all', text.all], ...priorities])
     fillSelect(dueFilter, [['all', text.all], ['none', text.filterDueNone], ['day', text.filterDueDay]])
+    fillSelect(sortPick, SORT_KEYS.map((key): [string, string] => [key, text.sortNames[key]]))
+    searchInput.placeholder = text.searchHint
+    searchInput.title = text.search
     detailsInput.placeholder = text.detailsPlaceholder
     titleInput.placeholder = text.taskTitle
     // 1 June 2026 is a Monday.

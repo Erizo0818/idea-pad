@@ -37,21 +37,48 @@ export function filterTasks(tasks: readonly Task[], filter: Filter): Task[] {
   )
 }
 
-/** Tasks to do come before tasks that are done. Then priority, due date, and the newest first. */
-export function compareTasks(a: Task, b: Task): number {
-  return (
-    Number(a.status === 'done') - Number(b.status === 'done') ||
-    PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) ||
-    compareDue(a, b) ||
-    b.createdAt - a.createdAt
-  )
+/** Every word of the query has to be in the title or in the details. Upper and lower case are the same. */
+export function searchTasks(tasks: readonly Task[], query: string): Task[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return tasks.filter((task) => {
+    const text = `${task.title}\n${task.details}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
 }
 
-/** The earliest date first, and tasks without a date last. */
-export function compareDue(a: Task, b: Task): number {
-  if (a.due === b.due) return 0
-  if (!a.due || !b.due) return a.due ? -1 : 1
-  return a.due < b.due ? -1 : 1
+export const SORT_KEYS = ['priority', 'due', 'status', 'title', 'created'] as const
+export type SortKey = (typeof SORT_KEYS)[number]
+export type Sort = { key: SortKey; reversed: boolean }
+export const DEFAULT_SORT: Readonly<Sort> = { key: 'priority', reversed: false }
+
+const STATUS_ORDER: readonly Status[] = ['in-progress', 'open', 'done']
+/** Orders Chinese by its sound, Latin letters by the alphabet, and `2` before `10`. */
+const byName = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+
+const ORDERS: Record<SortKey, (a: Task, b: Task) => number> = {
+  priority: (a, b) => PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority),
+  due: (a, b) => (a.due === b.due ? 0 : a.due < b.due ? -1 : 1),
+  status: (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
+  title: (a, b) => byName.compare(a.title, b.title),
+  created: (a, b) => b.createdAt - a.createdAt
+}
+const doneLast = (a: Task, b: Task): number => Number(a.status === 'done') - Number(b.status === 'done')
+const undatedLast = (a: Task, b: Task): number => Number(!a.due) - Number(!b.due)
+
+/**
+ * Tasks that are done come last, and tasks without a date come last in the order of dates. The
+ * other direction does not change that. Equal tasks go by priority, due date, and the newest first.
+ */
+export function compareTasks({ key, reversed }: Sort): (a: Task, b: Task) => number {
+  const direction = reversed ? -1 : 1
+  return (a, b) =>
+    (key === 'status' ? 0 : doneLast(a, b)) ||
+    (key === 'due' ? undatedLast(a, b) : 0) ||
+    ORDERS[key](a, b) * direction ||
+    ORDERS.priority(a, b) ||
+    undatedLast(a, b) ||
+    ORDERS.due(a, b) ||
+    ORDERS.created(a, b)
 }
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown, other: T): T =>
