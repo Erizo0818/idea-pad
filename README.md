@@ -177,7 +177,7 @@ orca plugin dev load .
 
 The first `dev load` returns `approval_required`, with the access and a fingerprint. After you check the access, run it again with `--approve <fingerprint>`.
 
-The pictures of this README are in `docs/images/`, and those of the store page are in `docs/store/`. Orca installs a plugin from GitHub with every file of its repository except `.git`, so the pictures (about 1.7 MB) are in an installed copy too. The plugin does not load them.
+The pictures of this README are in `docs/images/`, and those of the store page are in `docs/store/`. Orca installs a plugin from GitHub with every file of its repository except `.git`, so the pictures (about 1.6 MB) are in an installed copy too. The plugin does not load them.
 
 ### Type check
 

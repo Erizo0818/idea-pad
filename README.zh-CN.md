@@ -177,7 +177,7 @@ orca plugin dev load .
 
 第一次 `dev load` 会返回 `approval_required`，并列出访问项和指纹。确认访问项后，加 `--approve <指纹>` 再执行一次。
 
-README 里的图在 `docs/images/`，商店页面的图在 `docs/store/`。Orca 从 GitHub 安装插件时会复制仓库里除 `.git` 外的所有文件，所以安装好的插件里也有这些图（约 1.7 MB）。插件不加载它们。
+README 里的图在 `docs/images/`，商店页面的图在 `docs/store/`。Orca 从 GitHub 安装插件时会复制仓库里除 `.git` 外的所有文件，所以安装好的插件里也有这些图（约 1.6 MB）。插件不加载它们。
 
 ### 类型检查
 
