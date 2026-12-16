@@ -5,6 +5,15 @@ import type { StorageApi } from 'orca/host'
 export type Storage = Pick<StorageApi, 'get' | 'set' | 'delete' | 'keys'>
 export type StoredText = { text: string; updatedAt: number }
 
+/** Stored text could not be read. Any other failure is a write that did not work. */
+export class ReadError extends Error {}
+
+export function reading<T>(read: Promise<T>): Promise<T> {
+  return read.catch((error: unknown) => {
+    throw new ReadError(error instanceof Error ? error.message : String(error), { cause: error })
+  })
+}
+
 /** Parts go to the slot that is not in use, so a write that is cut off leaves the old text whole. */
 type Slot = 'a' | 'b'
 type Head = { updatedAt: number } & ({ text: string } | { slot: Slot; parts: number })

@@ -1,21 +1,18 @@
 // The panel: draws the pad, decides when to autosave, and answers the buttons.
+import { byId, isBusy, NOTE_MS, RETRY_MS, setLabel } from './dom'
+import { AutosaveTimer } from './lib/autosave'
 import { formatTime, reasonText, resolveLang, TEXT, type Lang, type Text } from './lib/i18n'
 import { renderMarkdown } from './lib/markdown'
-import { Pad, ReadError, type Entry } from './lib/pad'
+import { Pad, type Entry } from './lib/pad'
+import { ReadError } from './lib/text-store'
 
-/** Autosave runs after a pause in typing, and at least this often while typing goes on. */
-const AUTOSAVE_PAUSE_MS = 800
-const AUTOSAVE_LONGEST_MS = 3_000
-const RETRY_MS = 5_000
 const FLASH_MS = 1_600
-const NOTE_MS = 4_000
 
 type Page = 'edit' | 'preview' | 'history'
 /** What failed, for the notice under the toolbar. */
 type Failure = { kind: 'read' | 'write' | 'copy' | 'link'; error?: unknown; retry?: () => void }
 type LabelKey = { [K in keyof Text]: Text[K] extends string ? K : never }[keyof Text]
 
-const byId = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T
 const areaPick = byId<HTMLSelectElement>('area')
 const statusText = byId('status')
 const historyButton = byId<HTMLButtonElement>('history')
@@ -33,6 +30,7 @@ const recordList = byId('records')
 const noRecords = byId('no-records')
 
 const pad = new Pad(orca.storage)
+const autosaveTimer = new AutosaveTimer(() => void autosave())
 let lang: Lang = 'en'
 let text: Text = TEXT.en
 let shownLang: Lang | null = null
@@ -43,18 +41,10 @@ let failure: Failure | null = null
 /** Stands in place of the status for a moment. */
 let note: 'statusAdded' | 'statusCopied' | null = null
 let noteTimer: ReturnType<typeof setTimeout> | undefined
-let autosaveTimer: ReturnType<typeof setTimeout> | undefined
-let typingSince: number | null = null
 const flashTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
 
-function setLabel(button: HTMLElement, label: string, title: string): void {
-  button.querySelector('.label')!.textContent = label
-  button.title = title
-  button.setAttribute('aria-label', label)
-}
-
-function drawStatus(): void {
-  const status = !ready
+function promptStatus(): string {
+  return !ready
     ? ''
     : note
       ? text[note]
@@ -65,7 +55,10 @@ function drawStatus(): void {
           : pad.saved
             ? text.statusSaved
             : pad.blank ? '' : text.statusDraft
-  statusText.textContent = areaPick.value === 'prompt' ? status : ''
+}
+
+function drawStatus(): void {
+  statusText.textContent = areaPick.value === 'prompt' ? promptStatus() : ''
   statusText.title = statusText.textContent
 }
 
@@ -189,21 +182,10 @@ async function attempt(job: () => Promise<unknown>, retry: () => void): Promise<
 }
 
 async function autosave(): Promise<void> {
-  clearTimeout(autosaveTimer)
-  autosaveTimer = undefined
-  typingSince = null
+  autosaveTimer.stop()
   if (!ready || !pad.pending) return
   const saved = await attempt(() => pad.flush(), () => void autosave())
-  const retryable = (failure?.error as { retryable?: unknown } | undefined)?.retryable === true
-  // Why: Orca was busy. A text that Orca refuses waits for the next edit or for the retry button.
-  if (!saved && retryable && autosaveTimer === undefined) autosaveTimer = setTimeout(() => void autosave(), RETRY_MS)
-}
-
-function scheduleAutosave(): void {
-  typingSince ??= Date.now()
-  const longest = typingSince + AUTOSAVE_LONGEST_MS - Date.now()
-  clearTimeout(autosaveTimer)
-  autosaveTimer = setTimeout(() => void autosave(), Math.max(0, Math.min(AUTOSAVE_PAUSE_MS, longest)))
+  if (!saved && isBusy(failure?.error) && !autosaveTimer.waiting) autosaveTimer.start(RETRY_MS)
 }
 
 /** Shows a check on the button. Its label stays, so the toolbar does not move. */
@@ -301,12 +283,11 @@ async function start(): Promise<void> {
 source.addEventListener('input', () => {
   pad.text = source.value
   setNote(null)
-  scheduleAutosave()
+  autosaveTimer.typed()
   drawTools()
 })
 // Why: Orca closes a panel without a notice. A click outside the panel takes its focus first.
-window.addEventListener('blur', () => void autosave())
-window.addEventListener('pagehide', () => void autosave())
+for (const event of ['blur', 'pagehide']) window.addEventListener(event, () => void autosave())
 
 areaPick.addEventListener('change', () => {
   for (const area of document.querySelectorAll<HTMLElement>('[data-area]')) area.hidden = area.dataset.area !== areaPick.value

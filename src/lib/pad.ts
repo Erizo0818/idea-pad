@@ -1,9 +1,6 @@
 // The prompt that is open in the pad, and the history of saved prompts. No DOM and no timers:
 // src/panel.ts decides when to autosave.
-import { isPartKey, TextStore, type Storage, type StoredText } from './text-store'
-
-/** Stored text could not be read. Any other failure is a write that did not work. */
-export class ReadError extends Error {}
+import { isPartKey, reading, ReadError, TextStore, type Storage, type StoredText } from './text-store'
 
 export type Entry = { id: string; title: string; updatedAt: number }
 
@@ -75,7 +72,7 @@ export class Pad {
   /** Puts back what was open when the panel closed. */
   open(): Promise<void> {
     return this.run(async () => {
-      const open = (await this.reading(this.storage.get(OPEN_KEY))) as { id?: unknown } | null
+      const open = (await reading(this.storage.get(OPEN_KEY))) as { id?: unknown } | null
       const id = typeof open?.id === 'string' ? open.id : this.newId()
       const prompt = await this.readText(promptKey(id))
       if (prompt) this.show(id, prompt.text, true)
@@ -126,7 +123,7 @@ export class Pad {
   list(): Promise<Entry[]> {
     return this.run(async () => {
       const known = await this.readIndex()
-      const keys = await this.reading(this.storage.keys())
+      const keys = await reading(this.storage.keys())
       const ids = keys.filter((key) => key.startsWith(PROMPT_PREFIX) && !isPartKey(key)).map((key) => key.slice(PROMPT_PREFIX.length))
       const entries: Entry[] = []
       let repaired = false
@@ -199,13 +196,7 @@ export class Pad {
   }
 
   private readText(key: string): Promise<StoredText | null> {
-    return this.reading(this.texts.read(key))
-  }
-
-  private reading<T>(read: Promise<T>): Promise<T> {
-    return read.catch((error: unknown) => {
-      throw new ReadError(error instanceof Error ? error.message : String(error), { cause: error })
-    })
+    return reading(this.texts.read(key))
   }
 
   private async readIndex(): Promise<Entry[]> {

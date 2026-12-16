@@ -1,6 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { memoryStorage, type MemoryStorage } from './memory-storage'
-import { Pad, ReadError, titleOf } from './pad'
+import { Pad, titleOf } from './pad'
+import { ReadError } from './text-store'
 
 /** A panel that opens on this storage. Ids and times count up, so tests can name them. */
 async function openPad(storage: MemoryStorage, name = 'p'): Promise<Pad> {
