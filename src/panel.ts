@@ -2,9 +2,9 @@
 import { byId, isBusy, NOTE_MS, RETRY_MS, setLabel } from './dom'
 import { AutosaveTimer } from './lib/autosave'
 import { formatTime, reasonText, resolveLang, TEXT, type Lang, type Text } from './lib/i18n'
-import { renderMarkdown } from './lib/markdown'
 import { Pad, type Entry } from './lib/pad'
 import { ReadError } from './lib/text-store'
+import { onLink, showMarkdown } from './preview'
 import { tasksArea } from './tasks-area'
 
 const FLASH_MS = 1_600
@@ -127,14 +127,7 @@ function showPage(next: Page): void {
 }
 
 function drawPreview(): void {
-  if (!pad.blank) {
-    preview.innerHTML = renderMarkdown(pad.text)
-    return
-  }
-  const empty = document.createElement('p')
-  empty.className = 'empty'
-  empty.textContent = text.previewEmpty
-  preview.replaceChildren(empty)
+  showMarkdown(preview, pad.text, text.previewEmpty)
 }
 
 /** Puts the text of the pad on screen, after it changed to another prompt. */
@@ -315,12 +308,7 @@ viewButton.addEventListener('click', () => showPage('preview'))
 saveButton.addEventListener('click', () => void save())
 copyButton.addEventListener('click', copy)
 retryButton.addEventListener('click', () => failure?.retry?.())
-preview.addEventListener('click', (event) => {
-  const link = event.target instanceof Element ? event.target.closest('a') : null
-  if (!link) return
-  event.preventDefault()
-  void openLink(link.href)
-})
+onLink(preview, (url) => void openLink(url))
 tasksArea.start(drawStatus)
 orca.on('theme', syncLang)
 syncLang()

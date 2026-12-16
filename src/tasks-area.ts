@@ -19,10 +19,12 @@ import {
   type Task,
   type TaskFields
 } from './lib/tasks'
+import { findMark } from './lib/markdown'
 import { ReadError } from './lib/text-store'
+import { onLink, showMarkdown } from './preview'
 
-type Failure = { doing: 'load' | 'save' | 'delete'; error: unknown; retry: () => void }
-type Note = 'statusCreated' | 'statusCreatedFiltered' | 'statusCreatedUndated' | 'statusDeleted'
+type Failure = { doing: 'load' | 'save' | 'delete' | 'link'; error: unknown; retry: () => void }
+type Note = 'boxFailed' | 'statusCreated' | 'statusCreatedFiltered' | 'statusCreatedUndated' | 'statusDeleted'
 
 const area = document.querySelector<HTMLElement>('[data-area="tasks"]')!
 const boardTools = byId('board-tools')
@@ -64,6 +66,9 @@ const dueInput = byId<HTMLInputElement>('task-due')
 const dueError = byId('due-error')
 const clearDueButton = byId<HTMLButtonElement>('clear-due')
 const detailsInput = byId<HTMLTextAreaElement>('task-details')
+const editDetailsButton = byId<HTMLButtonElement>('edit-details')
+const viewDetailsButton = byId<HTMLButtonElement>('view-details')
+const detailsPreview = byId('details-preview')
 const deleteDialog = byId<HTMLDialogElement>('delete-dialog')
 
 const MARKS: Record<Status, string> = {
@@ -89,6 +94,8 @@ let chosenDay: Day | null = null
 /** The task on the page. `id` is null until a new task is created. `stored` is what storage has of it. */
 let opened: { id: string | null; stored: TaskFields } | null = null
 let boardScroll = 0
+/** The details as the preview shows them. Null while the source is on screen. */
+let previewed: string | null = null
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, content = ''): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag)
@@ -105,6 +112,7 @@ function showFields(fields: TaskFields): void {
   statusInput.value = fields.status
   priorityInput.value = fields.priority
   dueInput.value = fields.due
+  if (previewed !== null) drawDetails()
 }
 
 /** The fields as they would be stored. An empty title and an unfinished date keep their old value. */
@@ -156,6 +164,7 @@ function openTask(task: Task | null): void {
   // A task made from a day of the calendar is due on that day.
   const fields = task ?? { ...NEW_TASK, due: view === 'calendar' && chosenDay ? chosenDay : '' }
   opened = { id: task?.id ?? null, stored: fields }
+  editDetails()
   showFields(fields)
   showFieldErrors(false, false)
   setNote(null)
@@ -179,6 +188,43 @@ function closeTask(nextNote: Note | null, focusId = opened?.id): void {
 async function leaveTask(): Promise<void> {
   // Why a task that is gone can be left: there is no record that could take the changes.
   if ((await saveTask()) || failure?.error instanceof TaskGoneError) closeTask(null)
+}
+
+function editDetails(): void {
+  previewed = null
+  drawTask()
+}
+
+function viewDetails(): void {
+  drawDetails()
+  drawTask()
+}
+
+function drawDetails(): void {
+  const source = detailsInput.value
+  // Why: a click on a box is lost when the box is replaced before the release.
+  if (source === previewed) return
+  previewed = source
+  showMarkdown(detailsPreview, source, text.previewEmpty)
+  for (const box of boxesOf(detailsPreview)) {
+    box.disabled = false
+    box.setAttribute('aria-label', box.closest('li')?.textContent.trim().split('\n')[0] ?? '')
+  }
+}
+
+const boxesOf = (page: HTMLElement): HTMLInputElement[] => [...page.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+
+/** A check in the preview is a change of the source, like a letter that the reader types there. */
+function checkBox(box: HTMLInputElement): void {
+  const at = findMark(detailsInput.value, boxesOf(detailsPreview).indexOf(box))
+  if (at === null) {
+    box.checked = !box.checked
+    setNote('boxFailed')
+    return
+  }
+  detailsInput.setRangeText(box.checked ? 'x' : ' ', at, at + 1, 'preserve')
+  previewed = detailsInput.value
+  fieldChanged()
 }
 
 function showFieldErrors(title: boolean, due: boolean): void {
@@ -236,8 +282,8 @@ async function toggleDone(id: string): Promise<void> {
 async function attempt(doing: Failure['doing'], job: () => Promise<unknown>, retry: () => void): Promise<boolean> {
   try {
     await job()
-    // Why: the list can be read while the page still has changes that were refused.
-    if (doing !== 'load' || failure?.doing === 'load') failure = null
+    // Why: the list can be read, or a link opened, while the page still has changes that were refused.
+    if (doing === 'save' || doing === 'delete' || failure?.doing === doing) failure = null
     return true
   } catch (error) {
     failure = { doing, error, retry }
@@ -245,6 +291,10 @@ async function attempt(doing: Failure['doing'], job: () => Promise<unknown>, ret
   } finally {
     draw()
   }
+}
+
+async function openLink(url: string): Promise<void> {
+  await attempt('link', async () => void (await orca.shell?.openExternal(url)), () => void openLink(url))
 }
 
 async function load(): Promise<void> {
@@ -273,7 +323,7 @@ function status(): string {
   if (!opened) return ''
   if (!opened.id) return text.statusNotCreated
   if (!titleInput.value.trim()) return text.statusTitleHeld
-  if (failure) return ''
+  if (failure && failure.doing !== 'link') return ''
   return pendingChanges() ? text.statusPending : text.statusTaskSaved
 }
 
@@ -298,7 +348,9 @@ function drawNotice(): void {
       ? text.readFailed(reason)
       : doing === 'delete'
         ? text.deleteFailed(reason)
-        : text.writeFailed(reason)
+        : doing === 'link'
+          ? text.linkFailed(reason)
+          : text.writeFailed(reason)
   retryButton.hidden = gone
   retryButton.onclick = retry
 }
@@ -308,6 +360,10 @@ function drawTask(): void {
   setLabel(backButton, isNew ? text.cancel : text.back, isNew ? text.cancel : text.backToTasks)
   deleteButton.hidden = isNew
   createButton.hidden = !isNew
+  detailsInput.hidden = previewed !== null
+  detailsPreview.hidden = previewed === null
+  editDetailsButton.setAttribute('aria-pressed', String(previewed === null))
+  viewDetailsButton.setAttribute('aria-pressed', String(previewed !== null))
 }
 
 function drawBoard(): void {
@@ -497,6 +553,13 @@ function fieldChanged(): void {
   drawTask()
 }
 for (const input of [titleInput, detailsInput, statusInput, priorityInput, dueInput]) input.addEventListener('input', fieldChanged)
+editDetailsButton.addEventListener('click', () => {
+  editDetails()
+  detailsInput.focus()
+})
+viewDetailsButton.addEventListener('click', viewDetails)
+detailsPreview.addEventListener('change', (event) => checkBox(event.target as HTMLInputElement))
+onLink(detailsPreview, (url) => void openLink(url))
 titleInput.addEventListener('keydown', (event) => {
   // Why `isComposing`: Enter also accepts a word of a Chinese input method.
   if (event.key !== 'Enter' || event.isComposing) return

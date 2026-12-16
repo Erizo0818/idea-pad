@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { renderMarkdown } from './markdown'
+import { findMark, renderMarkdown } from './markdown'
 
 const has = (source: string, ...parts: string[]): void => {
   const html = renderMarkdown(source)
@@ -68,4 +68,54 @@ test('a long text is drawn in reasonable time', () => {
   const started = Date.now()
   renderMarkdown('## 标题\n正文 <tag> 一行\n- 列表\n- 列表\n</tag>\n\n'.repeat(10_000))
   assert.ok(Date.now() - started < 5_000)
+})
+
+/** Every task box of these texts is followed by its number, in the order in which they are drawn. */
+const BOXES = [
+  '- [ ] #0\n- [x] #1\n- [X] #2\n- no box',
+  '* [ ] #0\n+ [x] #1\n\n1. [ ] #2\n2) [x] #3',
+  '- [ ] #0\n  - [x] #1\n    - [ ] #2\n  - [ ] #3\n- [x] #4',
+  '- [ ] #0\n\n- [x] #1\n\n  more text\n\n  - [ ] #2\n',
+  '> - [ ] #0\n>   - [x] #1\n>\n> > - [ ] #2',
+  '- [ ] #0 [ ] [x] not a box\n- [x] #1 `[ ]`',
+  'Use [ ] or [x] here.\n\n```\n- [ ] code\n```\n\n    - [ ] code\n\n- [ ] #0\n- [x] #1',
+  '- [ ] #0\n  ```\n  - [ ] code\n  ```\n- [ ] #1',
+  '-\n  [ ] no box\n- [ ]\n- [ ] #0',
+  '<steps>\n- [ ] #0\n- [x] #1\n</steps>\n<next id="1">\n- [ ] #2\n</next>',
+  '| [ ] | [x] |\n| - | - |\n| [ ] | [x] |\n\n- [ ] #0',
+  '[x]: https://a.b\n\n- [x] #0\n- [ ] [x] #1',
+  '- [ ] **#0** 中文 💡\n- [ ] [link](https://a.b) #1\n\n---\n\n# [ ] title\n\n- [ ] #2'
+]
+
+test('every task box finds its own mark in the source', () => {
+  for (const source of BOXES) {
+    const drawn = renderMarkdown(source).match(/type="checkbox"/g)?.length ?? 0
+    assert.equal(drawn, new Set(source.match(/#\d/g)).size, source)
+    for (let index = 0; index < drawn; index += 1) {
+      const at = findMark(source, index)
+      assert.ok(at !== null, `box ${index} of ${source}`)
+      assert.equal(source[at - 1]! + source[at + 1]!, '[]')
+      const line = source.slice(at).split('\n')[0]!
+      assert.ok(line.includes(`#${index}`), `box ${index} went to ${line}`)
+    }
+  }
+})
+
+test('a box that is not there has no mark', () => {
+  assert.equal(findMark('- [ ] one', 1), null)
+  assert.equal(findMark('[ ] no list', 0), null)
+  assert.equal(findMark('', 0), null)
+})
+
+test('boxes with the same words are told apart', () => {
+  const source = '- [ ] same\n- [ ] same\n- [ ] same'
+  assert.deepEqual([0, 1, 2].map((index) => findMark(source, index)), [3, 14, 25])
+})
+
+test('a box is found in a long text in reasonable time', () => {
+  const source = '## 标题\n正文 [ ] 一行\n- [ ] 列表\n- [x] 列表\n\n'.repeat(400)
+  const started = Date.now()
+  assert.equal(source.slice(findMark(source, 799)!).split('\n')[0], 'x] 列表')
+  const used = Date.now() - started
+  assert.ok(used < 1_000, `${used} ms`)
 })

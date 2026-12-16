@@ -334,58 +334,60 @@
         font-size: 11px;
       }
 
-      /* The preview */
+      /* A preview of Markdown */
       #preview {
         padding: 12px;
+      }
+      .markdown {
         font-size: 13px;
         line-height: 1.65;
         overflow-wrap: anywhere;
       }
-      #preview > :first-child {
+      .markdown > :first-child {
         margin-top: 0;
       }
-      #preview :is(h1, h2, h3, h4, h5, h6) {
+      .markdown :is(h1, h2, h3, h4, h5, h6) {
         margin: 1.3em 0 0.5em;
         line-height: 1.35;
       }
-      #preview h1 {
+      .markdown h1 {
         font-size: 18px;
       }
-      #preview h2 {
+      .markdown h2 {
         font-size: 16px;
       }
-      #preview h3 {
+      .markdown h3 {
         font-size: 14px;
       }
-      #preview :is(h4, h5, h6) {
+      .markdown :is(h4, h5, h6) {
         font-size: 13px;
       }
-      #preview :is(p, ul, ol, pre, blockquote, table) {
+      .markdown :is(p, ul, ol, pre, blockquote, table) {
         margin: 0 0 0.8em;
       }
-      #preview :is(ul, ol) {
+      .markdown :is(ul, ol) {
         padding-left: 1.6em;
       }
-      #preview li > :is(ul, ol) {
+      .markdown li > :is(ul, ol) {
         margin: 0;
       }
-      #preview li:has(> input) {
+      .markdown li:has(> input, > p > input) {
         list-style: none;
       }
-      #preview li > input {
+      .markdown :is(li, li > p) > input {
         margin: 0 6px 0 -1.4em;
         vertical-align: -1px;
       }
-      #preview :is(code, .tag) {
+      .markdown :is(code, .tag) {
         font-family: var(--mono);
         font-size: 12px;
       }
-      #preview :not(pre) > code {
+      .markdown :not(pre) > code {
         padding: 1px 4px;
         border-radius: 4px;
         background: var(--fill);
       }
-      #preview pre {
+      .markdown pre {
         padding: 9px 10px;
         border-radius: 6px;
         background: var(--fill);
@@ -393,35 +395,35 @@
         overflow-x: auto;
         overflow-wrap: normal;
       }
-      #preview .tag {
+      .markdown .tag {
         margin: 0 0 0.4em;
         color: var(--mut);
       }
-      #preview blockquote {
+      .markdown blockquote {
         padding-left: 10px;
         border-left: 3px solid var(--line);
         color: var(--mut);
       }
-      #preview hr {
+      .markdown hr {
         margin: 1.2em 0;
         border: 0;
         border-top: 1px solid var(--line);
       }
-      #preview table {
+      .markdown table {
         display: block;
         border-collapse: collapse;
         overflow-x: auto;
       }
-      #preview :is(th, td) {
+      .markdown :is(th, td) {
         padding: 4px 8px;
         border: 1px solid var(--line);
         text-align: left;
         overflow-wrap: normal;
       }
-      #preview a {
+      .markdown a {
         color: var(--link);
       }
-      #preview .ref {
+      .markdown .ref {
         border-bottom: 1px dotted var(--mut);
       }
 
@@ -440,19 +442,25 @@
         min-width: 0;
         display: block;
       }
-      .field > span,
-      .part h2 {
+      .field > span {
         margin: 0 0 3px;
         display: block;
         color: var(--mut);
         font-size: 11px;
-        font-weight: 400;
       }
-      .part h2 {
-        margin-bottom: 8px;
+      .part-head {
+        min-height: 31px;
+        margin: 0 0 8px;
         padding-bottom: 4px;
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 8px;
         border-bottom: 1px solid var(--line);
-        color: var(--fg);
+      }
+      .part-head h2 {
+        margin: 0;
+        font-size: 11px;
         font-weight: 600;
       }
       :is(.field, .due-row) :is(select, input) {
@@ -761,6 +769,18 @@
         font-size: 13px;
         line-height: 1.6;
       }
+      #details-preview {
+        flex: 1;
+        min-height: 160px;
+        padding: 9px;
+      }
+      #details-preview input {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--ok);
+        vertical-align: -3px;
+        cursor: pointer;
+      }
       /* A wide panel has room for the properties beside the details. */
       @media (width >= 520px) {
         .parts {
@@ -889,7 +909,7 @@
       </div>
       <div class="notice" id="notice" role="alert" hidden><span></span><button class="btn" id="retry" data-text="retry"></button></div>
       <textarea class="page" id="source" data-label="prompt" spellcheck="false" readonly></textarea>
-      <article class="page" id="preview" tabindex="0" data-label="preview" hidden></article>
+      <article class="page markdown" id="preview" tabindex="0" data-label="preview" hidden></article>
       <div class="page" id="log" hidden>
         <ul id="records"></ul>
         <p class="empty" id="no-records" data-text="historyEmpty"></p>
@@ -959,7 +979,7 @@
         </div>
         <div class="parts">
           <section class="part">
-            <h2 data-text="properties"></h2>
+            <div class="part-head"><h2 data-text="properties"></h2></div>
             <div class="fields">
               <label class="field"><span data-text="status"></span><select id="task-status"></select></label>
               <label class="field"><span data-text="priority"></span><select id="task-priority"></select></label>
@@ -976,8 +996,15 @@
             </div>
           </section>
           <section class="part grow">
-            <h2 data-text="details"></h2>
+            <div class="part-head">
+              <h2 data-text="details"></h2>
+              <div class="seg">
+                <button id="edit-details" data-text="edit"></button>
+                <button id="view-details" data-text="preview"></button>
+              </div>
+            </div>
             <textarea id="task-details" data-label="details"></textarea>
+            <article class="markdown" id="details-preview" tabindex="0" data-label="preview" hidden></article>
           </section>
         </div>
       </div>
