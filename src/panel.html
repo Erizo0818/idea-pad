@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Idea Pad</title>
+    <style>
+      /* Orca fills the --orca-* tokens from its theme. The second value is for a token it leaves out. */
+      :root {
+        color-scheme: light;
+        --bg: var(--orca-background, #ffffff);
+        --fg: var(--orca-foreground, #0a0a0a);
+        --mut: var(--orca-muted-foreground, #696969);
+        --line: var(--orca-border, #e5e5e5);
+        --soft: var(--orca-accent, #f5f5f5);
+        --fill: var(--orca-muted, #f5f5f5);
+        --main: var(--orca-primary, #171717);
+        --on-main: var(--orca-primary-foreground, #fafafa);
+        --ring: var(--orca-ring, #a1a1a1);
+        --bad: var(--orca-destructive, #e40014);
+        --spark: #d97706;
+        --link: #2563eb;
+        --sans: var(--orca-font-sans, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif);
+        --mono: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      }
+      :root.dark {
+        color-scheme: dark;
+        --bg: var(--orca-background, #0a0a0a);
+        --fg: var(--orca-foreground, #f0f0f0);
+        --mut: var(--orca-muted-foreground, #acacac);
+        --line: var(--orca-border, #2a2a2a);
+        --soft: var(--orca-accent, #404040);
+        --fill: var(--orca-muted, #262626);
+        --main: var(--orca-primary, #e5e5e5);
+        --on-main: var(--orca-primary-foreground, #171717);
+        --ring: var(--orca-ring, #737373);
+        --bad: var(--orca-destructive, #ff6568);
+        --spark: #fbbf24;
+        --link: #60a5fa;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--fg);
+        font: 12px/1.5 var(--sans);
+        overflow: hidden;
+      }
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+      }
+      svg {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* Two rows, as in Agent Flow: the area menu, then the toolbar of that area. */
+      .bar {
+        flex: none;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .brand {
+        width: 16px;
+        height: 16px;
+      }
+      .brand .spark {
+        stroke: var(--spark);
+      }
+      .pick {
+        flex: none;
+        position: relative;
+      }
+      .pick select {
+        height: 26px;
+        padding: 0 24px 0 8px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--bg);
+        appearance: none;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .pick select:hover {
+        background: var(--soft);
+      }
+      .pick::after {
+        content: '';
+        position: absolute;
+        right: 9px;
+        top: 11px;
+        border: 4px solid transparent;
+        border-top-color: var(--mut);
+        pointer-events: none;
+      }
+      #status {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--mut);
+        font-size: 11px;
+      }
+
+      .area {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .btn {
+        flex: none;
+        height: 26px;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: transparent;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .btn:hover:not(:disabled),
+      .btn[aria-pressed='true'] {
+        background: var(--soft);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .btn.main {
+        border-color: transparent;
+        background: var(--main);
+        color: var(--on-main);
+      }
+      .btn.main:hover:not(:disabled) {
+        background: var(--main);
+        opacity: 0.88;
+      }
+      .btn.only {
+        width: 26px;
+        padding: 0;
+        justify-content: center;
+      }
+      .seg {
+        flex: none;
+        height: 26px;
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .seg button {
+        padding: 0 9px;
+        border: 0;
+        background: transparent;
+        color: var(--mut);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .seg button:focus-visible {
+        outline-offset: -2px;
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--soft);
+        color: var(--fg);
+      }
+      /* Only a panel under about 230px needs a second row. */
+      .tools {
+        flex-wrap: wrap;
+      }
+      #save {
+        margin-left: auto;
+      }
+      /* A button shows a check for a moment after it worked. */
+      .btn .ok,
+      .btn.done .go {
+        display: none;
+      }
+      .btn.done .ok {
+        display: block;
+      }
+      /*
+       * A narrow panel keeps every button. First the labels of History and Copy go, then the label
+       * of Save; the tooltips still name them. English labels are longer, so they go earlier.
+       */
+      @media (width < 395px) {
+        :is(#history, #copy):lang(en) {
+          width: 26px;
+          padding: 0;
+          justify-content: center;
+        }
+        :is(#history, #copy):lang(en) .label {
+          display: none;
+        }
+      }
+      @media (width < 345px) {
+        :is(#history, #copy) {
+          width: 26px;
+          padding: 0;
+          justify-content: center;
+        }
+        :is(#history, #copy) .label {
+          display: none;
+        }
+      }
+      @media (width < 305px) {
+        #save {
+          width: 26px;
+          padding: 0;
+          justify-content: center;
+        }
+        #save .label {
+          display: none;
+        }
+      }
+      @media (width < 255px) {
+        .tools {
+          gap: 4px;
+        }
+        .seg button {
+          padding: 0 4px;
+        }
+      }
+
+      .notice {
+        flex: none;
+        padding: 6px 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid var(--line);
+        color: var(--bad);
+      }
+      .notice span {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .page {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        overflow: auto;
+      }
+      #source {
+        display: block;
+        margin: 0;
+        padding: 12px;
+        border: 0;
+        outline: none;
+        resize: none;
+        background: transparent;
+        font-size: 13px;
+        line-height: 1.65;
+        tab-size: 2;
+      }
+      #source::placeholder,
+      .empty {
+        color: var(--mut);
+      }
+      .empty {
+        padding: 32px 16px;
+        text-align: center;
+      }
+
+      #records {
+        margin: 0;
+        padding: 6px;
+        list-style: none;
+      }
+      .record {
+        width: 100%;
+        padding: 7px 8px;
+        display: block;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+      .record:hover {
+        background: var(--soft);
+      }
+      .record[aria-current] {
+        background: var(--fill);
+      }
+      .record b,
+      .record small {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .record b {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .record small {
+        color: var(--mut);
+        font-size: 11px;
+      }
+
+      /* The preview */
+      #preview {
+        padding: 12px;
+        font-size: 13px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+      }
+      #preview > :first-child {
+        margin-top: 0;
+      }
+      #preview :is(h1, h2, h3, h4, h5, h6) {
+        margin: 1.3em 0 0.5em;
+        line-height: 1.35;
+      }
+      #preview h1 {
+        font-size: 18px;
+      }
+      #preview h2 {
+        font-size: 16px;
+      }
+      #preview h3 {
+        font-size: 14px;
+      }
+      #preview :is(h4, h5, h6) {
+        font-size: 13px;
+      }
+      #preview :is(p, ul, ol, pre, blockquote, table) {
+        margin: 0 0 0.8em;
+      }
+      #preview :is(ul, ol) {
+        padding-left: 1.6em;
+      }
+      #preview li > :is(ul, ol) {
+        margin: 0;
+      }
+      #preview li:has(> input) {
+        list-style: none;
+      }
+      #preview li > input {
+        margin: 0 6px 0 -1.4em;
+        vertical-align: -1px;
+      }
+      #preview :is(code, .tag) {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      #preview :not(pre) > code {
+        padding: 1px 4px;
+        border-radius: 4px;
+        background: var(--fill);
+      }
+      #preview pre {
+        padding: 9px 10px;
+        border-radius: 6px;
+        background: var(--fill);
+        line-height: 1.5;
+        overflow-x: auto;
+        overflow-wrap: normal;
+      }
+      #preview .tag {
+        margin: 0 0 0.4em;
+        color: var(--mut);
+      }
+      #preview blockquote {
+        padding-left: 10px;
+        border-left: 3px solid var(--line);
+        color: var(--mut);
+      }
+      #preview hr {
+        margin: 1.2em 0;
+        border: 0;
+        border-top: 1px solid var(--line);
+      }
+      #preview table {
+        display: block;
+        border-collapse: collapse;
+        overflow-x: auto;
+      }
+      #preview :is(th, td) {
+        padding: 4px 8px;
+        border: 1px solid var(--line);
+        text-align: left;
+        overflow-wrap: normal;
+      }
+      #preview a {
+        color: var(--link);
+      }
+      #preview .ref {
+        border-bottom: 1px dotted var(--mut);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <svg class="brand" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9l6-6v-2M14 21v-4a2 2 0 0 1 2-2h4" />
+        <path class="spark" d="M18 2c.4 2.7 1.3 3.6 4 4-2.7.4-3.6 1.3-4 4-.4-2.7-1.3-3.6-4-4 2.7-.4 3.6-1.3 4-4z" />
+      </svg>
+      <div class="pick">
+        <select id="area" data-label="area">
+          <option value="prompt" data-text="prompt"></option>
+          <option value="canvas" data-text="canvas"></option>
+        </select>
+      </div>
+      <span id="status"></span>
+    </header>
+
+    <!-- Each area has its own toolbar and pages. The menu above shows one area at a time. -->
+    <section class="area" data-area="prompt">
+      <div class="bar tools" role="toolbar" data-label="prompt">
+        <button class="btn" id="history">
+          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2" /></svg>
+          <svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+          <span class="label"></span>
+        </button>
+        <button class="btn only" id="fresh" data-label="fresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+        <div class="seg">
+          <button id="edit" data-text="edit"></button>
+          <button id="view" data-text="preview"></button>
+        </div>
+        <button class="btn main" id="save">
+          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v5h8V3M7 21v-7h10v7" /></svg>
+          <svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          <span class="label"></span>
+        </button>
+        <button class="btn" id="copy">
+          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1" /></svg>
+          <svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          <span class="label"></span>
+        </button>
+      </div>
+      <div class="notice" id="notice" role="alert" hidden><span></span><button class="btn" id="retry" data-text="retry"></button></div>
+      <textarea class="page" id="source" data-label="prompt" spellcheck="false" readonly></textarea>
+      <article class="page" id="preview" tabindex="0" data-label="preview" hidden></article>
+      <div class="page" id="log" hidden>
+        <ul id="records"></ul>
+        <p class="empty" id="no-records" data-text="historyEmpty"></p>
+      </div>
+    </section>
+
+    <!-- Reserved. The canvas brings its own toolbar (`<div class="bar tools">`) and pages here. -->
+    <section class="area" data-area="canvas" hidden>
+      <p class="empty" data-text="canvasPlanned"></p>
+    </section>
+
+    <script type="module" src="panel.ts"></script>
+  </body>
+</html>

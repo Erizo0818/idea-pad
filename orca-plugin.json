@@ -1,0 +1,35 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "idea-pad",
+  "name": "Idea Pad",
+  "version": "0.1.0",
+  "description": "A roomy place to write, preview and keep long prompts, with autosave, history and Markdown.",
+  "repository": "https://github.com/Erizo0818/idea-pad",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "pad",
+        "title": "Idea Pad",
+        "icon": {
+          "path": "M11 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9l6-6v-2M14 21v-4a2 2 0 0 1 2-2h4M18 2c.4 2.7 1.3 3.6 4 4-2.7.4-3.6 1.3-4 4-.4-2.7-1.3-3.6-4-4 2.7-.4 3.6-1.3 4-4z",
+          "mode": "stroke"
+        },
+        "entry": "src/panel.html",
+        "whenHidden": "keep"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    }
+  ]
+}
