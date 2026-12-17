@@ -24,7 +24,7 @@ The pictures use made-up data.
 
 ### Requirements
 
-- Orca 1.4.291 or newer. Version 1.1.1 is tested with Orca 1.4.308 on macOS. Version 1.2.0 is tested only outside Orca so far, in an isolated setup.
+- Orca 1.4.291 or newer. Versions 1.1.1 and 1.2.0 are tested with Orca 1.4.308 on macOS. [What is tested](#what-is-tested) says what that covers, and what it does not.
 - Orca plugins must be on. If they are off, run `orca plugin system on` first.
 
 ### Steps
@@ -126,7 +126,7 @@ Only tasks on screen are deleted. When a search, a filter or another month hides
 
 Orca keeps the data on your computer, in the storage folder of the plugin. An update replaces only the code and leaves that folder alone, so you do not have to move your data after an update.
 
-- **Automatic copy.** The panel keeps a copy in its own browser storage. When Orca's data file is damaged or empty, the panel asks first: restore the data, export the copy, or delete the copy. Until you choose, it writes nothing. The copy is on the same computer, so it does not replace a backup.
+- **Automatic copy.** The panel keeps a copy in its own browser storage. When Orca's data file is damaged or empty, the panel asks first: restore the data, export the copy, or delete the copy. Until you choose, it writes nothing. Before it deletes the copy, it asks once more. The copy is on the same computer, so it does not replace a backup.
 - **Export and import.** Click the data button at the top right. **Export** saves all prompts, the draft and all tasks as one JSON file. **Import** only adds: it replaces and deletes nothing. When an item differs from yours, both versions stay. The same file a second time adds nothing.
 - **Data of a newer version.** When a newer Idea Pad has changed the format of the data, an older version does not open that area, does not change the new data, and asks you to update. The other areas work as usual.
 - **Uninstalling deletes the data and the copy.** Export first when you want to keep them.
@@ -197,6 +197,32 @@ Every update must be able to use the old data. So:
 - An export reads the data item by item, and Orca limits how fast. 300 prompts took up to about 1 minute in a test, with the time to build the copy on the first start.
 - Tasks have no reminders, no repeats and no archive, and they do not sync with other calendars.
 - Chromium is slow to paste thousands of lines into a text box at once. 2,000 lines took about 2 seconds in a test.
+
+## What is tested
+
+This is about version 1.2.0. All tests used made-up data.
+
+**In Orca 1.4.308 on macOS**, as a development plugin with an ID of its own:
+
+- A change from 1.1.1 to 1.2.0 under the same plugin ID, back to 1.1.1, and forward again. This replaced the files of the plugin folder. It was not an update from the store.
+- A data file that is damaged, deleted, empty, or without its tasks: the question, the recovery, and the second question before the copy is deleted.
+- Export with the save dialog of the system, and import of the same file with the file picker.
+- Two panels in one Orca window, with changes at the same time.
+- 300 prompts, and data of a newer version.
+
+**Only outside Orca**, in a browser with the storage code of Orca:
+
+- The change from 1.0.0 and 1.1.0 to 1.2.0.
+- The new pages and dialogs in the dark theme and in Chinese.
+- A storage that is full, or that refuses a write.
+- Two windows that show the panel.
+
+**Not tested:**
+
+- An update from the store or with `orca plugin update`, and the rollback of Orca itself.
+- Two Orca windows.
+- Windows and Linux.
+- Other versions of Orca, also 1.4.291, the oldest one that the plugin accepts.
 
 ## Development
 
