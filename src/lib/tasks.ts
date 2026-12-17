@@ -1,6 +1,8 @@
 // The tasks: what one is, which ones a filter lets through, their order, and how they are stored.
 // No DOM and no timers: src/tasks-area.ts decides when to save.
+import type { JsonValue } from 'orca/host'
 import { isDay, type Day } from './dates'
+import { inTurn } from './lock'
 import { reading, ReadError, TextStore, type Storage } from './text-store'
 
 export const STATUSES = ['open', 'in-progress', 'done'] as const
@@ -12,6 +14,8 @@ export type Priority = (typeof PRIORITIES)[number]
 /** What the reader can change. `due` is empty for a task without a due date. */
 export type TaskFields = { title: string; details: string; status: Status; priority: Priority; due: Day | '' }
 export type Task = TaskFields & { id: string; createdAt: number }
+/** A task as it is stored. A newer version can have put more fields or other values into it. */
+export type TaskRecord = { [field: string]: JsonValue } & { id: string }
 
 export const NEW_TASK: Readonly<TaskFields> = { title: '', details: '', status: 'open', priority: 'none', due: '' }
 
@@ -84,9 +88,8 @@ export function compareTasks({ key, reversed }: Sort): (a: Task, b: Task) => num
 const oneOf = <T extends string>(values: readonly T[], value: unknown, other: T): T =>
   values.includes(value as T) ? (value as T) : other
 
-function asTask(value: unknown): Task {
-  const item = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
-  if (typeof item.id !== 'string') throw new Error('the stored task list is damaged')
+/** Unknown values show as the default. They stay in the record until the reader changes that field. */
+function asTask(item: TaskRecord): Task {
   return {
     id: item.id,
     title: typeof item.title === 'string' ? item.title : '',
@@ -101,7 +104,28 @@ function asTask(value: unknown): Task {
 /** The task is not in storage any more: another Orca window deleted it. */
 export class TaskGoneError extends Error {}
 
-const TASKS_KEY = 'tasks'
+export const TASKS_KEY = 'tasks'
+
+/** Throws for a list it does not understand: an empty list in its place would erase every task. */
+export async function readTasks(data: Storage): Promise<TaskRecord[]> {
+  const damaged = (): ReadError => new ReadError('the stored task list is damaged')
+  const stored = await reading(new TextStore(data).read(TASKS_KEY))
+  if (!stored) {
+    if ((await reading(data.get(TASKS_KEY))) !== null) throw damaged()
+    return []
+  }
+  let records: unknown
+  try {
+    records = JSON.parse(stored.text)
+  } catch {
+    throw damaged()
+  }
+  if (!Array.isArray(records) || !records.every((record) => typeof record?.id === 'string')) throw damaged()
+  return records
+}
+
+export const writeTasks = (data: Storage, records: readonly TaskRecord[], now: number): Promise<void> =>
+  new TextStore(data).write(TASKS_KEY, JSON.stringify(records), now)
 
 /**
  * All tasks are one stored text, so a change is either stored as a whole or not at all. Every
@@ -111,69 +135,53 @@ export class TaskStore {
   /** As last read or written. */
   tasks: readonly Task[] = []
   private queue: Promise<unknown> = Promise.resolve()
-  private readonly texts: TextStore
 
   constructor(
     private readonly storage: Storage,
     private readonly now: () => number = Date.now,
     private readonly newId: () => string = () => crypto.randomUUID()
-  ) {
-    this.texts = new TextStore(storage)
-  }
+  ) {}
 
   get(id: string): Task | undefined {
     return this.tasks.find((task) => task.id === id)
   }
 
   load(): Promise<void> {
-    return this.run(async () => void (this.tasks = await this.read()))
+    return this.run(async () => void (this.tasks = (await readTasks(this.storage)).map(asTask)))
   }
 
   async create(fields: TaskFields): Promise<Task> {
     const task: Task = { ...fields, id: this.newId(), createdAt: this.now() }
-    await this.change((tasks) => [...tasks, task])
+    await this.change((records) => [...records, task])
     return task
   }
 
   update(id: string, fields: Partial<TaskFields>): Promise<void> {
-    return this.change((tasks) => {
-      if (!tasks.some((task) => task.id === id)) throw new TaskGoneError(`task ${id} is gone`)
-      return tasks.map((task) => (task.id === id ? { ...task, ...fields } : task))
+    return this.change((records) => {
+      if (!records.some((record) => record.id === id)) throw new TaskGoneError(`task ${id} is gone`)
+      return records.map((record) => (record.id === id ? { ...record, ...fields } : record))
     })
   }
 
   /** All of them or, when storage refuses, none. A task that is gone already is no error. */
   remove(ids: readonly string[]): Promise<void> {
     const leaving = new Set(ids)
-    return this.change((tasks) => tasks.filter((task) => !leaving.has(task.id)))
+    return this.change((records) => records.filter((record) => !leaving.has(record.id)))
   }
 
-  private change(edit: (tasks: readonly Task[]) => Task[]): Promise<void> {
+  private change(edit: (records: readonly TaskRecord[]) => TaskRecord[]): Promise<void> {
     return this.run(async () => {
-      this.tasks = await this.read()
-      const next = edit(this.tasks)
-      await this.texts.write(TASKS_KEY, JSON.stringify(next), this.now())
-      this.tasks = next
+      const records = await readTasks(this.storage)
+      this.tasks = records.map(asTask)
+      const next = edit(records)
+      await writeTasks(this.storage, next, this.now())
+      this.tasks = next.map(asTask)
     })
-  }
-
-  /** Throws for a list it does not understand: an empty list in its place would erase every task. */
-  private async read(): Promise<Task[]> {
-    const stored = await reading(this.texts.read(TASKS_KEY))
-    if (!stored) {
-      if ((await reading(this.storage.get(TASKS_KEY))) !== null) throw new ReadError('the stored task list is damaged')
-      return []
-    }
-    try {
-      return (JSON.parse(stored.text) as unknown[]).map(asTask)
-    } catch {
-      throw new ReadError('the stored task list is damaged')
-    }
   }
 
   /** One job at a time: a change that starts during another must see its result. */
   private run<T>(job: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(job)
+    const result = this.queue.then(() => inTurn(TASKS_KEY, job))
     this.queue = result.catch(() => undefined)
     return result
   }

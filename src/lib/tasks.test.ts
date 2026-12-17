@@ -220,3 +220,17 @@ test('a search finds every word in the title or the details, whatever the case',
   assert.equal(found('login nothing'), '')
   assert.equal(found('[ ]'), 'a')
 })
+
+test('fields and values of a newer version stay in the record', async () => {
+  const record = { id: 't', title: 'later', details: '', status: 'waiting', priority: 'none', due: '', createdAt: 1, repeat: { every: 'week' } }
+  const storage = memoryStorage({ tasks: { updatedAt: 1, text: JSON.stringify([record]) } })
+  const store = new TaskStore(storage)
+  await store.load()
+  assert.equal(store.get('t')!.status, 'open')
+  await store.update('t', { title: 'changed' })
+  await store.create({ ...NEW_TASK, title: 'another' })
+  const [first] = JSON.parse((storage.data.get('tasks') as { text: string }).text)
+  assert.deepEqual(first, { ...record, title: 'changed' })
+  await store.update('t', { status: 'done' })
+  assert.equal(JSON.parse((storage.data.get('tasks') as { text: string }).text)[0].status, 'done')
+})

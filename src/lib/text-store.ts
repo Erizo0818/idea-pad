@@ -47,6 +47,21 @@ export function splitText(text: string, limit = PART_BYTES): string[] {
 
 const partKey = (key: string, slot: Slot, index: number): string => `${key}/${slot}/${index}`
 export const isPartKey = (key: string): boolean => key.includes('/')
+/** The key of the text that a part belongs to. Any other key stays as it is. */
+export const headOf = (key: string): string => key.split('/')[0]!
+
+/** When the text was last written. Zero for a value that is no text. */
+export const timeOf = (value: unknown): number => asHead(value)?.updatedAt ?? 0
+
+/** Where the parts of a long text are. Empty for any other value. */
+export function partsOf(key: string, value: unknown): string[] {
+  const head = asHead(value)
+  return head && 'slot' in head ? Array.from({ length: head.parts }, (_, index) => partKey(key, head.slot, index)) : []
+}
+
+/** False when a long text lacks one of its parts. */
+export const isWhole = (key: string, data: Readonly<Record<string, unknown>>): boolean =>
+  partsOf(key, data[key]).every((part) => typeof data[part] === 'string')
 
 function asHead(value: unknown): Head | null {
   if (typeof value !== 'object' || value === null) return null
