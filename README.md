@@ -200,17 +200,21 @@ Every update must be able to use the old data. So:
 
 ## What is tested
 
-This is about version 1.2.0. All tests used made-up data.
+This is about version 1.2.0.
 
-**In Orca 1.4.308 on macOS**, as a development plugin with an ID of its own:
+**In Orca 1.4.308 on macOS**, as the plugin from the community catalog:
 
-- A change from 1.1.1 to 1.2.0 under the same plugin ID, back to 1.1.1, and forward again. This replaced the files of the plugin folder. It was not an update from the store.
+- An update from 1.1.1 to 1.2.0 with `orca plugin update`. Orca did not ask for a new approval, and the data stayed as it was.
+
+**In Orca 1.4.308 on macOS**, as a development plugin with an ID of its own and made-up data:
+
+- A change from 1.1.1 to 1.2.0 under the same plugin ID, back to 1.1.1, and forward again. This replaced the files of the plugin folder.
 - A data file that is damaged, deleted, empty, or without its tasks: the question, the recovery, and the second question before the copy is deleted.
 - Export with the save dialog of the system, and import of the same file with the file picker.
 - Two panels in one Orca window, with changes at the same time.
 - 300 prompts, and data of a newer version.
 
-**Only outside Orca**, in a browser with the storage code of Orca:
+**Only outside Orca**, in a browser with the storage code of Orca and made-up data:
 
 - The change from 1.0.0 and 1.1.0 to 1.2.0.
 - The new pages and dialogs in the dark theme and in Chinese.
@@ -219,7 +223,7 @@ This is about version 1.2.0. All tests used made-up data.
 
 **Not tested:**
 
-- An update from the store or with `orca plugin update`, and the rollback of Orca itself.
+- An update that Orca installs by itself, and the rollback of Orca itself.
 - Two Orca windows.
 - Windows and Linux.
 - Other versions of Orca, also 1.4.291, the oldest one that the plugin accepts.
