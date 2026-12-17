@@ -26,6 +26,7 @@ import {
 import { findMark } from './lib/markdown'
 import { ReadError } from './lib/text-store'
 import { onLink, showMarkdown } from './preview'
+import { storage } from './storage'
 
 type Failure = { doing: 'load' | 'save' | 'delete' | 'link'; error: unknown; retry: () => void }
 
@@ -95,11 +96,13 @@ const MARKS: Record<Status, string> = {
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 const LATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
 
-const store = new TaskStore(orca.storage)
+const store = new TaskStore(storage)
 const autosave = new AutosaveTimer(() => void saveTask())
 let lang: Lang = 'en'
 let text: Text = TEXT.en
 let statusChanged: () => void = () => {}
+/** The area can use its data. Until then, and while a change runs that the reader must wait for, it is inert. */
+let isOpen = false
 let loaded = false
 let failure: Failure | null = null
 let note: string | null = null
@@ -354,7 +357,7 @@ async function alone<T>(job: () => Promise<T>): Promise<T> {
   try {
     return await job()
   } finally {
-    area.inert = false
+    area.inert = !isOpen
     if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
   }
 }
@@ -752,14 +755,29 @@ export const tasksArea = {
     statusChanged = listener
   },
 
-  /** The reader came to the area, or back to Orca: another window can have changed the tasks. */
-  enter(): void {
-    void load()
+  /** The area can use its data. `isShown`: the reader looks at it. */
+  open(isShown: boolean): void {
+    isOpen = true
+    area.inert = false
+    if (isShown) void load()
+    // What the reader typed before the area had to close.
+    if (pendingChanges()) autosave.typed()
   },
 
-  leave(): void {
-    void saveTask()
+  close(): void {
+    isOpen = false
+    area.inert = true
+    autosave.stop()
+    deleteDialog.close()
   },
+
+  /** The reader came to the area, or back to Orca: another window can have changed the tasks. */
+  enter(): void {
+    if (isOpen) void load()
+  },
+
+  /** Stores what the reader typed. */
+  save: saveTask,
 
   setLang(next: Lang): void {
     lang = next

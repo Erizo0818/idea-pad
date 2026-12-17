@@ -1,10 +1,14 @@
 // The panel: draws the pad, decides when to autosave, and answers the buttons.
+import { dataDialog } from './data-dialog'
 import { byId, isBusy, NOTE_MS, RETRY_MS, setLabel } from './dom'
+import { gate } from './gate'
 import { AutosaveTimer } from './lib/autosave'
 import { formatTime, reasonText, resolveLang, TEXT, type Lang, type Text } from './lib/i18n'
 import { Pad, type Entry } from './lib/pad'
+import { TASKS_KEY } from './lib/tasks'
 import { ReadError } from './lib/text-store'
 import { onLink, showMarkdown } from './preview'
+import { storage } from './storage'
 import { tasksArea } from './tasks-area'
 
 const FLASH_MS = 1_600
@@ -16,6 +20,7 @@ type LabelKey = { [K in keyof Text]: Text[K] extends string ? K : never }[keyof 
 
 const areaPick = byId<HTMLSelectElement>('area')
 const statusText = byId('status')
+const dataButton = byId<HTMLButtonElement>('data')
 const historyButton = byId<HTMLButtonElement>('history')
 const freshButton = byId<HTMLButtonElement>('fresh')
 const editButton = byId<HTMLButtonElement>('edit')
@@ -30,12 +35,14 @@ const historyPage = byId('log')
 const recordList = byId('records')
 const noRecords = byId('no-records')
 
-const pad = new Pad(orca.storage)
+const pad = new Pad(storage)
 const autosaveTimer = new AutosaveTimer(() => void autosave())
 let lang: Lang = 'en'
 let text: Text = TEXT.en
 let shownLang: Lang | null = null
 let ready = false
+/** The page of the gate stands in place of the area. */
+let covered = false
 let page: Page = 'edit'
 let records: Entry[] = []
 let failure: Failure | null = null
@@ -59,7 +66,8 @@ function promptStatus(): string {
 }
 
 function drawStatus(): void {
-  statusText.textContent = areaPick.value === 'prompt' ? promptStatus() : areaPick.value === 'tasks' ? tasksArea.status() : ''
+  const shown = covered ? '' : areaPick.value
+  statusText.textContent = shown === 'prompt' ? promptStatus() : shown === 'tasks' ? tasksArea.status() : ''
   statusText.title = statusText.textContent
 }
 
@@ -159,6 +167,8 @@ function syncLang(): void {
   drawRecords()
   draw()
   tasksArea.setLang(lang)
+  gate.setLang(lang)
+  dataDialog.setLang(lang)
 }
 
 /** Runs work that reads or writes storage. False when it failed; the notice then says why. */
@@ -267,12 +277,41 @@ async function openLink(url: string): Promise<void> {
   drawNotice()
 }
 
+/** The prompt area can use its data. */
 async function start(): Promise<void> {
-  if (!(await attempt(() => pad.open(), () => void start()))) return
+  // Why not always `open`: data can be lost and restored while the pad has text that is not stored.
+  if (!(await attempt(() => (pad.pending ? pad.flush() : pad.open()), () => void start()))) return
   // Why read-only until now: text typed over a prompt that is not read yet would replace it.
   ready = true
   source.readOnly = false
   showPrompt()
+}
+
+function stop(): void {
+  ready = false
+  source.readOnly = true
+  autosaveTimer.stop()
+  draw()
+}
+
+/** Shows what another window, or an import, made of the prompt that is open. */
+async function refreshPrompt(): Promise<void> {
+  // Why a failure is passed over: the text on screen stays, and the next write has its own notice.
+  if (ready && (await pad.refresh().catch(() => false))) {
+    const { scrollTop, selectionStart, selectionEnd } = source
+    source.value = pad.text
+    source.setSelectionRange(selectionStart, selectionEnd)
+    source.scrollTop = scrollTop
+    if (page === 'preview') drawPreview()
+  }
+  draw()
+}
+
+function showArea(): void {
+  covered = gate.covers(areaPick.value)
+  for (const area of document.querySelectorAll<HTMLElement>('[data-area]')) area.hidden = covered || area.dataset.area !== areaPick.value
+  dataButton.disabled = !gate.allOpen
+  drawStatus()
 }
 
 source.addEventListener('input', () => {
@@ -285,7 +324,7 @@ source.addEventListener('input', () => {
 for (const event of ['blur', 'pagehide']) {
   window.addEventListener(event, () => {
     void autosave()
-    tasksArea.leave()
+    void tasksArea.save()
   })
 }
 window.addEventListener('focus', () => {
@@ -293,10 +332,9 @@ window.addEventListener('focus', () => {
 })
 
 areaPick.addEventListener('change', () => {
-  for (const area of document.querySelectorAll<HTMLElement>('[data-area]')) area.hidden = area.dataset.area !== areaPick.value
+  showArea()
   if (areaPick.value === 'tasks') tasksArea.enter()
-  else tasksArea.leave()
-  drawStatus()
+  else void tasksArea.save()
 })
 historyButton.addEventListener('click', () => (page === 'history' ? showPage('edit') : void openHistory()))
 freshButton.addEventListener('click', () => void startFresh())
@@ -309,7 +347,27 @@ saveButton.addEventListener('click', () => void save())
 copyButton.addEventListener('click', copy)
 retryButton.addEventListener('click', () => failure?.retry?.())
 onLink(preview, (url) => void openLink(url))
+storage.onOthers((key) => {
+  gate.heard(key)
+  if (pad.isAbout(key)) void refreshPrompt()
+  else if (key === TASKS_KEY && areaPick.value === 'tasks') tasksArea.enter()
+})
 tasksArea.start(drawStatus)
+dataDialog.start({
+  save: () => Promise.all([autosave(), tasksArea.save()]),
+  imported: () => {
+    void refreshPrompt()
+    if (page === 'history') void openHistory()
+    if (areaPick.value === 'tasks') tasksArea.enter()
+  }
+})
 orca.on('theme', syncLang)
 syncLang()
-void start()
+gate.start({
+  opened: (area) => {
+    if (area === 'prompt') void start()
+    else tasksArea.open(areaPick.value === area)
+  },
+  closed: (area) => (area === 'prompt' ? stop() : tasksArea.close()),
+  changed: showArea
+})

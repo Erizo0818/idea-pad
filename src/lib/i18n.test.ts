@@ -1,4 +1,5 @@
 import { assert, test } from 'orca/testing'
+import { MODULES } from './modules'
 import { dueText, fullDay, monthName, reasonText, resolveLang, TEXT, tinyDay } from './i18n'
 
 test('Chinese for every zh locale, English for the rest', () => {
@@ -36,4 +37,13 @@ test('the short date of a narrow panel cannot be read as another day', () => {
   assert.equal(tinyDay('en', '2027-03-05', now), 'Mar 5 ’27')
   assert.equal(tinyDay('zh', '2026-03-05', now), '3/5')
   assert.equal(tinyDay('zh', '2027-03-05', now), '27/3/5')
+})
+
+test('every module has a name for its records', () => {
+  for (const text of Object.values(TEXT)) {
+    for (const { name } of MODULES) assert.notEqual(text.counts({ [name]: 2 }), text.counts({}))
+  }
+  assert.equal(TEXT.en.counts({ prompt: 1, tasks: 2 }), '1 prompt and 2 tasks')
+  assert.equal(TEXT.zh.counts({ prompt: 0, tasks: 2 }), '2 条任务')
+  assert.equal(TEXT.zh.counts({ prompt: 0, tasks: 0 }), '没有内容')
 })

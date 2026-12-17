@@ -1,4 +1,5 @@
 // Every fixed text the panel shows, in Chinese and in English.
+import type { Counts } from './backup'
 import { daysBetween, formatDay, type Day, type Month } from './dates'
 import type { Priority, SortKey, Status } from './tasks'
 
@@ -128,7 +129,42 @@ const zh = {
   taskGone: '这个任务已在另一个 Orca 窗口中删除，修改没有保存。',
   copyFailed: '复制失败。请在编辑区全选后手动复制。',
   linkFailed: (reason: string): string => `链接没有打开：${reason}`,
-  storageFull: '插件的存储空间已满'
+  storageFull: '插件的存储空间已满',
+
+  data: '数据',
+  dataTitle: '导出或导入数据',
+  dataHint: '插件更新后，数据会自动保留。你也可以导出一个文件，自己保存，或在另一台电脑上导入。',
+  dataHolds: (counts: string): string => `现在有：${counts}。`,
+  dataReading: '正在读取数据…',
+  close: '关闭',
+  exportData: '导出',
+  exported: '已导出。',
+  exportFailed: (reason: string): string => `没有导出：${reason}`,
+  noSaveDialog: '这里不能保存文件，请使用 Orca 桌面版',
+  importData: '导入',
+  importing: '正在导入…',
+  imported: (counts: string): string => `已导入：${counts}。`,
+  importedNothing: '文件里的内容这里都有，没有新增。',
+  importedBoth: (count: number): string => `有 ${count} 条与这里的内容不同，两个版本都保留了。`,
+  importFailed: (reason: string): string => `没有全部导入：${reason}。已有的内容没有改动，可以再次导入同一个文件。`,
+  badFile: '这不是 Idea Pad 导出的文件，或者文件已损坏。没有导入任何内容。',
+  newerFile: '这个文件来自更新版本的 Idea Pad。请先更新插件。没有导入任何内容。',
+  counts: (counts: Counts): string => countList(counts, { prompt: (count) => `${count} 条提示词`, tasks: (count) => `${count} 条任务` }, '、', '没有内容'),
+
+  lostTitle: '以前保存的内容不见了',
+  lostText: (counts: string): string => `Orca 的数据文件里缺少以前保存的内容${counts && `：${counts}`}。Idea Pad 在浏览器存储里有一份自动副本，可以恢复。在你选择之前，Idea Pad 不会写入任何数据。`,
+  restore: '恢复',
+  restoring: '正在恢复…',
+  restoreFailed: (reason: string): string => `没有全部恢复：${reason}。副本还在，可以重试。`,
+  exportCopy: '导出副本',
+  giveUp: '不恢复，删除副本',
+  newerTitle: (area: string): string => `“${area}”的数据来自更新的版本`,
+  newerText: (hasOld: boolean): string =>
+    `请在 Orca 中更新 Idea Pad。这个版本看不懂新数据，也不会改动它。${hasOld ? '你也可以先打开更新前的数据。在那里做的修改，会在下次更新后合并进来。' : ''}`,
+  checkAgain: '重新检查',
+  openOld: '打开更新前的数据',
+  failedTitle: '数据还没有准备好',
+  failedText: (reason: string): string => `原因：${reason}。原来的数据没有改动。`
 }
 
 const en: typeof zh = {
@@ -250,7 +286,47 @@ const en: typeof zh = {
   taskGone: 'This task was deleted in another Orca window. The change is not saved.',
   copyFailed: 'Could not copy. Select all in the editor and copy by hand.',
   linkFailed: (reason) => `The link did not open: ${reason}`,
-  storageFull: 'the storage of the plugin is full'
+  storageFull: 'the storage of the plugin is full',
+
+  data: 'Data',
+  dataTitle: 'Export or import your data',
+  dataHint: 'An update of the plugin keeps your data. You can also export a file, to keep it yourself or to import it on another computer.',
+  dataHolds: (counts) => `You have ${counts}.`,
+  dataReading: 'Reading the data…',
+  close: 'Close',
+  exportData: 'Export',
+  exported: 'Exported.',
+  exportFailed: (reason) => `Not exported: ${reason}`,
+  noSaveDialog: 'files can be saved only in the Orca desktop app',
+  importData: 'Import',
+  importing: 'Importing…',
+  imported: (counts) => `Imported ${counts}.`,
+  importedNothing: 'You have everything in this file already. Nothing was added.',
+  importedBoth: (count) => `${count} ${count === 1 ? 'item differs' : 'items differ'} from yours. Both versions are kept.`,
+  importFailed: (reason) => `Not everything was imported: ${reason}. What you had is not changed. You can import the same file again.`,
+  badFile: 'Idea Pad did not make this file, or the file is damaged. Nothing was imported.',
+  newerFile: 'This file comes from a newer version of Idea Pad. Update the plugin first. Nothing was imported.',
+  counts: (counts) =>
+    countList(counts, { prompt: (count) => `${count} ${count === 1 ? 'prompt' : 'prompts'}`, tasks: (count) => `${count} ${count === 1 ? 'task' : 'tasks'}` }, ' and ', 'nothing'),
+
+  lostTitle: 'Some of your data is missing',
+  lostText: (counts) => `The data file of Orca has lost ${counts || 'what you saved'}. Idea Pad keeps an automatic copy in the browser storage, and can put it back. Until you choose, Idea Pad writes nothing.`,
+  restore: 'Restore',
+  restoring: 'Restoring…',
+  restoreFailed: (reason) => `Not everything was restored: ${reason}. The copy is still there, so you can try again.`,
+  exportCopy: 'Export the copy',
+  giveUp: 'Delete the copy',
+  newerTitle: (area) => `The data of ${area} comes from a newer version`,
+  newerText: (hasOld) =>
+    `Update Idea Pad in Orca. This version cannot read the new data, and does not change it.${hasOld ? ' You can also open the data from before the update. The next update brings in what you change there.' : ''}`,
+  checkAgain: 'Check again',
+  openOld: 'Open the old data',
+  failedTitle: 'The data is not ready',
+  failedText: (reason) => `Reason: ${reason}. Your data is not changed.`
+}
+
+function countList(counts: Counts, names: Record<string, (count: number) => string>, comma: string, nothing: string): string {
+  return Object.entries(names).filter(([module]) => counts[module]).map(([module, name]) => name(counts[module]!)).join(comma) || nothing
 }
 
 export type Text = typeof zh
