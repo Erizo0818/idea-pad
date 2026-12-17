@@ -2,7 +2,7 @@
 // closed whose data this version cannot use. An area opens, and writes, only after that.
 import { byId } from './dom'
 import { ExportButton } from './export-button'
-import { collect, findLost, restore, type Lost } from './lib/backup'
+import { collect, findLost, giveUp, restore, type Lost } from './lib/backup'
 import { FORMATS_KEY, prepare, type State } from './lib/formats'
 import { reasonText, TEXT, type Lang, type Text } from './lib/i18n'
 import { unlessRunning } from './lib/lock'
@@ -28,6 +28,7 @@ const mainButton = byId<HTMLButtonElement>('gate-main')
 const oldButton = byId<HTMLButtonElement>('gate-old')
 const exportButton = byId<HTMLButtonElement>('gate-export')
 const giveUpButton = byId<HTMLButtonElement>('gate-give-up')
+const giveUpDialog = byId<HTMLDialogElement>('give-up-dialog')
 
 const slow = patient(storage.beneath)
 let text: Text = TEXT.en
@@ -84,6 +85,8 @@ async function look(): Promise<void> {
     failure = error
   }
   states = found
+  // Why: the reader must not agree to something that has changed since the question.
+  giveUpDialog.close()
   settle()
   if (open.size === MODULES.length) keepCopy()
   else void offerExport()
@@ -128,8 +131,8 @@ async function bringBack(data: Lost): Promise<void> {
   await check()
 }
 
-async function giveUp({ data }: Lost): Promise<void> {
-  for (const key of Object.keys(data)) await storage.copy.delete(key)
+async function dropCopy(data: Lost): Promise<void> {
+  await giveUp(data, storage.copy)
   await check()
 }
 
@@ -151,9 +154,10 @@ function draw(): void {
   const state = states.get(area)
   const isNewer = state?.name === 'newer'
   const error = state?.name === 'failed' ? state.error : failure
+  const missing = lost && Object.values(lost.counts).some(Boolean) ? text.counts(lost.counts) : ''
   title.textContent = lost ? text.lostTitle : isNewer ? text.newerTitle(area === 'tasks' ? text.tasks : text.prompt) : text.failedTitle
   message.textContent = lost
-    ? text.lostText(Object.values(lost.counts).some(Boolean) ? text.counts(lost.counts) : '')
+    ? text.lostText(missing)
     : isNewer
       ? text.newerText(state.hasOld)
       : text.failedText(reasonText(text, error))
@@ -161,11 +165,17 @@ function draw(): void {
   exportButton.textContent = lost ? text.exportCopy : text.exportData
   oldButton.hidden = !isNewer || !state.hasOld
   giveUpButton.hidden = !lost
+  byId('give-up-text').textContent = text.giveUpText(missing)
   for (const button of [mainButton, oldButton, giveUpButton]) button.disabled = working
 }
 
 mainButton.addEventListener('click', () => void answer(() => (lost ? bringBack(lost) : check())))
-giveUpButton.addEventListener('click', () => void answer(async () => void (lost && (await giveUp(lost)))))
+giveUpButton.addEventListener('click', () => giveUpDialog.showModal())
+byId('keep-copy').addEventListener('click', () => giveUpDialog.close())
+byId('confirm-give-up').addEventListener('click', () => {
+  giveUpDialog.close()
+  void answer(async () => void (lost && (await dropCopy(lost))))
+})
 oldButton.addEventListener('click', () => {
   usesOld.add(area)
   settle()

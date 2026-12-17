@@ -118,6 +118,11 @@ async function countReadable(module: Module, data: Storage): Promise<number | nu
   return module.read(data).then((records) => records.size, () => null)
 }
 
+/** Takes the lost keys out of the copy, so that they do not count as lost any more. Nothing can bring them back. */
+export async function giveUp({ data }: Lost, copy: Copy): Promise<void> {
+  for (const key of Object.keys(data)) await copy.delete(key)
+}
+
 /**
  * Puts the lost keys back as they were, so that it works for every format. `storage` must leave the
  * copy alone: until everything is back, the copy is the only whole version. When this is cut off at

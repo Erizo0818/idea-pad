@@ -1069,19 +1069,18 @@
       #gate > * {
         max-width: 440px;
       }
-      #gate p,
-      #data-dialog p {
+      :is(#gate, #data-dialog, #give-up-dialog) p {
         margin: 8px 0 0;
         overflow-wrap: anywhere;
       }
       #gate .answers {
         justify-content: flex-start;
       }
-      :is(#gate, #data-dialog) h2 {
+      :is(#gate, #data-dialog, #give-up-dialog) h2 {
         margin: 0;
         font-size: 13px;
       }
-      #data-dialog .hint {
+      dialog .hint {
         color: var(--mut);
       }
     </style>
@@ -1115,7 +1114,7 @@
         <button class="btn main" id="gate-main"></button>
         <button class="btn" id="gate-old" data-text="openOld"></button>
         <button class="btn" id="gate-export"></button>
-        <button class="btn bad" id="gate-give-up" data-text="giveUp"></button>
+        <button class="btn bad" id="gate-give-up" aria-haspopup="dialog" data-text="giveUp"></button>
       </div>
       <p id="gate-result" role="status"></p>
     </section>
@@ -1298,6 +1297,16 @@
         <button class="btn main" id="close-data" data-text="close"></button>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" data-label="importData" hidden />
+    </dialog>
+
+    <dialog id="give-up-dialog" aria-labelledby="give-up-heading" aria-describedby="give-up-text give-up-hint">
+      <h2 id="give-up-heading" data-text="giveUpTitle"></h2>
+      <p id="give-up-text"></p>
+      <p class="hint" id="give-up-hint" data-text="giveUpHint"></p>
+      <div class="answers">
+        <button class="btn" id="keep-copy" data-text="cancel"></button>
+        <button class="btn bad" id="confirm-give-up" data-text="confirmGiveUp"></button>
+      </div>
     </dialog>
 
     <script type="module" src="panel.ts"></script>

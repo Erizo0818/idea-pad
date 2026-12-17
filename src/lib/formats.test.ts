@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { findLost, restore } from './backup'
+import { findLost, giveUp, restore } from './backup'
 import { prepare } from './formats'
 import { layer } from './layer'
 import { memoryCopy, memoryStorage, type MemoryStorage } from './memory-storage'
@@ -267,6 +267,20 @@ test('lost data of a module that this version does not know comes back too', asy
   copy.held['canvas:1'] = { shapes: [1] }
   await restore((await findLost(storage, copy))!, storage, copy, 1)
   assert.deepEqual(storage.data.get('canvas:1'), { shapes: [1] })
+})
+
+test('giving up deletes only what is lost, and only in the copy', async () => {
+  const [storage, copy] = [old(), memoryCopy()]
+  Object.assign(copy.held, structuredClone(DATA_1_1_1))
+  storage.data.delete('tasks')
+  const lost = await findLost(storage, copy)
+  assert.deepEqual(lost!.counts, { prompt: 0, tasks: 3 })
+  const before = contents(storage)
+  storage.failAfter(0)
+  await giveUp(lost!, copy)
+  assert.equal(contents(storage), before)
+  assert.equal(await findLost(storage, copy), null)
+  assert.deepEqual(['tasks', 'draft', 'index', 'prompt:id-1', 'prompt:id-2'].filter((key) => key in copy.held), ['draft', 'index', 'prompt:id-1', 'prompt:id-2'])
 })
 
 test('a lost draft goes into the history when the pad was used since', async () => {

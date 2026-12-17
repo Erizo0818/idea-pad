@@ -39,6 +39,13 @@ test('the short date of a narrow panel cannot be read as another day', () => {
   assert.equal(tinyDay('zh', '2027-03-05', now), '27/3/5')
 })
 
+test('the question before the copy is deleted names what goes', () => {
+  assert.match(TEXT.en.giveUpText(TEXT.en.counts({ prompt: 4, tasks: 1 })), /this content: 4 prompts and 1 task\. After .* cannot bring it back/)
+  assert.match(TEXT.zh.giveUpText(TEXT.zh.counts({ prompt: 4, tasks: 1 })), /这些内容：4 条提示词、1 条任务。.*无法再恢复/)
+  assert.match(TEXT.en.giveUpText(''), /this content\. /)
+  assert.match(TEXT.zh.giveUpText(''), /这些内容。/)
+})
+
 test('every module has a name for its records', () => {
   for (const text of Object.values(TEXT)) {
     for (const { name } of MODULES) assert.notEqual(text.counts({ [name]: 2 }), text.counts({}))

@@ -158,6 +158,10 @@ const zh = {
   restoreFailed: (reason: string): string => `没有全部恢复：${reason}。副本还在，可以重试。`,
   exportCopy: '导出副本',
   giveUp: '不恢复，删除副本',
+  giveUpTitle: '删除自动副本？',
+  giveUpText: (counts: string): string => `Orca 的数据文件里已经没有这些内容${counts && `：${counts}`}。删除副本后，Idea Pad 无法再恢复它们。`,
+  giveUpHint: '想保留的话，请先取消，再选择恢复或导出副本。',
+  confirmGiveUp: '删除副本',
   newerTitle: (area: string): string => `“${area}”的数据来自更新的版本`,
   newerText: (hasOld: boolean): string =>
     `请在 Orca 中更新 Idea Pad。这个版本看不懂新数据，也不会改动它。${hasOld ? '你也可以先打开更新前的数据。在那里做的修改，会在下次更新后合并进来。' : ''}`,
@@ -316,6 +320,10 @@ const en: typeof zh = {
   restoreFailed: (reason) => `Not everything was restored: ${reason}. The copy is still there, so you can try again.`,
   exportCopy: 'Export the copy',
   giveUp: 'Delete the copy',
+  giveUpTitle: 'Delete the automatic copy?',
+  giveUpText: (counts) => `The data file of Orca no longer has this content${counts && `: ${counts}`}. After you delete the copy, Idea Pad cannot bring it back.`,
+  giveUpHint: 'To keep it, cancel, and then restore it or export the copy.',
+  confirmGiveUp: 'Delete the copy',
   newerTitle: (area) => `The data of ${area} comes from a newer version`,
   newerText: (hasOld) =>
     `Update Idea Pad in Orca. This version cannot read the new data, and does not change it.${hasOld ? ' You can also open the data from before the update. The next update brings in what you change there.' : ''}`,
