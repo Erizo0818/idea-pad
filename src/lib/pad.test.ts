@@ -205,3 +205,55 @@ test('the title is the first line that says something', () => {
   assert.equal(titleOf('💡'.repeat(100)), '💡'.repeat(80))
   assert.equal(titleOf('  '), '')
 })
+
+test('a prompt that another window changed is read again; what is typed here stays', async () => {
+  const storage = memoryStorage()
+  const a = await openPad(storage, 'a')
+  await write(a, 'one')
+  await a.save()
+  const b = await openPad(storage, 'b')
+  assert.deepEqual([b.id, b.text, b.saved], [a.id, 'one', true])
+  await write(b, 'two')
+  assert.ok(a.isAbout(`prompt:${a.id}`) && !a.isAbout('draft') && !a.isAbout('tasks'))
+  assert.equal(await a.refresh(), true)
+  assert.equal(a.text, 'two')
+  assert.equal(await a.refresh(), false)
+
+  a.text = 'typed here'
+  await write(b, 'three')
+  assert.equal(await a.refresh(), false)
+  assert.equal(a.text, 'typed here')
+})
+
+test('a draft that another window saved is a saved prompt here too', async () => {
+  const storage = memoryStorage()
+  const a = await openPad(storage, 'a')
+  await write(a, 'shared')
+  await a.save()
+  await a.fresh()
+  await write(a, 'the draft')
+  const b = await openPad(storage, 'b')
+  assert.deepEqual([b.id, b.saved], [a.id, false])
+  await a.fresh()
+  assert.ok(b.isAbout('draft'))
+  // Why it matters: an empty pad with the id of that prompt would write the next text over it.
+  assert.equal(await b.refresh(), false)
+  assert.deepEqual([b.text, b.saved], ['the draft', true])
+  await write(a, 'a newer draft')
+  await b.refresh()
+  assert.equal(b.text, 'the draft')
+})
+
+test('an empty pad takes a draft that comes in from a file or from another window', async () => {
+  const storage = memoryStorage()
+  const [a, b] = [await openPad(storage, 'a'), await openPad(storage, 'b')]
+  await storage.set('open', { id: 'from-a-file' })
+  await write(a, 'came in')
+  assert.equal(await b.refresh(), true)
+  assert.deepEqual([b.id, b.text, b.saved], ['from-a-file', 'came in', false])
+
+  const c = await openPad(memoryStorage({ open: { id: 'p' }, 'prompt:p': { updatedAt: 1, text: 'other' } }), 'c')
+  await c.fresh()
+  assert.equal(await c.refresh(), false)
+  assert.ok(c.blank)
+})

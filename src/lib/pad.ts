@@ -1,16 +1,19 @@
 // The prompt that is open in the pad, and the history of saved prompts. No DOM and no timers:
 // src/panel.ts decides when to autosave.
+import { inTurn } from './lock'
 import { isPartKey, reading, ReadError, TextStore, type Storage, type StoredText } from './text-store'
 
 export type Entry = { id: string; title: string; updatedAt: number }
 
-const OPEN_KEY = 'open'
-const DRAFT_KEY = 'draft'
+export const OPEN_KEY = 'open'
+export const DRAFT_KEY = 'draft'
 const INDEX_KEY = 'index'
 const PROMPT_PREFIX = 'prompt:'
 const TITLE_LENGTH = 80
 
-const promptKey = (id: string): string => PROMPT_PREFIX + id
+export const promptKey = (id: string): string => PROMPT_PREFIX + id
+export const promptIds = (keys: readonly string[]): string[] =>
+  keys.filter((key) => key.startsWith(PROMPT_PREFIX) && !isPartKey(key)).map((key) => key.slice(PROMPT_PREFIX.length))
 const isBlank = (text: string): boolean => text.trim() === ''
 
 /** The first line that says something: a line with only a tag or a code fence is passed over. */
@@ -29,6 +32,11 @@ function asEntries(json: string | undefined): Entry[] {
     return []
   }
 }
+
+export const readIndex = async (data: Storage): Promise<Entry[]> => asEntries((await reading(new TextStore(data).read(INDEX_KEY)))?.text)
+
+export const writeIndex = (data: Storage, entries: readonly Entry[], now: number): Promise<void> =>
+  new TextStore(data).write(INDEX_KEY, JSON.stringify(entries), now)
 
 /**
  * What is stored:
@@ -69,14 +77,32 @@ export class Pad {
     return (this.text !== this.stored && !this.held) || this.entryDue
   }
 
+  /** A change of this key in another window can change the text of the pad. */
+  isAbout(key: string): boolean {
+    return key === promptKey(this.id) || (!this.saved && key === DRAFT_KEY)
+  }
+
   /** Puts back what was open when the panel closed. */
   open(): Promise<void> {
     return this.run(async () => {
-      const open = (await reading(this.storage.get(OPEN_KEY))) as { id?: unknown } | null
-      const id = typeof open?.id === 'string' ? open.id : this.newId()
+      const id = (await this.openId()) ?? this.newId()
       const prompt = await this.readText(promptKey(id))
       if (prompt) this.show(id, prompt.text, true)
       else this.show(id, (await this.readText(DRAFT_KEY))?.text ?? '', false)
+    })
+  }
+
+  /** Reads the text again after another window changed it. What the reader typed here stays. True for a new text. */
+  refresh(): Promise<boolean> {
+    return this.run(async () => {
+      const isOurs = (): boolean => this.pending || this.held
+      if (isOurs()) return false
+      const before = this.text
+      const prompt = await this.readText(promptKey(this.id))
+      const next = prompt ? { id: this.id, text: prompt.text } : this.saved ? null : await this.readDraft()
+      if (!next || isOurs()) return false
+      this.show(next.id, next.text, prompt !== null)
+      return next.text !== before
     })
   }
 
@@ -122,9 +148,8 @@ export class Pad {
   /** The saved prompts, newest first. */
   list(): Promise<Entry[]> {
     return this.run(async () => {
-      const known = await this.readIndex()
-      const keys = await reading(this.storage.keys())
-      const ids = keys.filter((key) => key.startsWith(PROMPT_PREFIX) && !isPartKey(key)).map((key) => key.slice(PROMPT_PREFIX.length))
+      const known = await readIndex(this.storage)
+      const ids = promptIds(await reading(this.storage.keys()))
       const entries: Entry[] = []
       let repaired = false
       for (const id of ids) {
@@ -139,14 +164,14 @@ export class Pad {
         entries.push({ id, title: titleOf(prompt.text), updatedAt: prompt.updatedAt })
         repaired = true
       }
-      if (repaired) await this.writeIndex(entries)
+      if (repaired) await writeIndex(this.storage, entries, this.now())
       return entries.sort((a, b) => b.updatedAt - a.updatedAt)
     })
   }
 
   /** One job at a time: a save that starts during another must see its result. */
   private run<T>(job: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(job)
+    const result = this.queue.then(() => inTurn('prompt', job))
     this.queue = result.catch(() => undefined)
     return result
   }
@@ -170,8 +195,8 @@ export class Pad {
     }
     if (!this.entryDue) return
     const entry = { id: this.id, title: titleOf(this.stored), updatedAt: this.storedAt }
-    const others = (await this.readIndex()).filter((item) => item.id !== entry.id)
-    await this.writeIndex([entry, ...others])
+    const others = (await readIndex(this.storage)).filter((item) => item.id !== entry.id)
+    await writeIndex(this.storage, [entry, ...others], this.now())
     this.entryDue = false
   }
 
@@ -195,15 +220,20 @@ export class Pad {
     return added
   }
 
+  /** The stored draft. Null when it is not the one in this pad: another window went on to a new prompt. */
+  private async readDraft(): Promise<{ id: string; text: string } | null> {
+    const id = (await this.openId()) ?? this.id
+    if (id !== this.id && (!this.blank || (await this.readText(promptKey(id))))) return null
+    const draft = await this.readText(DRAFT_KEY)
+    return draft && { id, text: draft.text }
+  }
+
+  private async openId(): Promise<string | null> {
+    const open = (await reading(this.storage.get(OPEN_KEY))) as { id?: unknown } | null
+    return typeof open?.id === 'string' ? open.id : null
+  }
+
   private readText(key: string): Promise<StoredText | null> {
     return reading(this.texts.read(key))
-  }
-
-  private async readIndex(): Promise<Entry[]> {
-    return asEntries((await this.readText(INDEX_KEY))?.text)
-  }
-
-  private writeIndex(entries: Entry[]): Promise<void> {
-    return this.texts.write(INDEX_KEY, JSON.stringify(entries), this.now())
   }
 }
