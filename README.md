@@ -24,7 +24,7 @@ The pictures use made-up data.
 
 ### Requirements
 
-- Orca 1.4.291 or newer. The plugin is tested only with Orca 1.4.308 on macOS.
+- Orca 1.4.291 or newer. Version 1.1.1 is tested with Orca 1.4.308 on macOS. Version 1.2.0 is tested only outside Orca so far, in an isolated setup.
 - Orca plugins must be on. If they are off, run `orca plugin system on` first.
 
 ### Steps
@@ -183,7 +183,7 @@ To build the canvas, put its toolbar and its pages into the `canvas` section of 
 Every update must be able to use the old data. So:
 
 1. Add, and change nothing that is there: not a key, not a field, not a meaning. The panel keeps fields of a task that it does not know, but 1.1.x drops them when it writes. So put a new field of a task into another key, such as `tasks@fields`, by the id of the task.
-2. A new module has its own key prefix, and is in `MODULES` in `src/lib/modules.ts`. That gives it export, import, the copy and the recovery.
+2. A new module has its own key prefix, and is in `MODULES` in `src/lib/modules.ts`. That gives it export, import, the copy and the recovery. Delete data only with `delete` of `src/storage.ts`: it deletes from the copy first. Otherwise the deleted data looks lost the next time.
 3. When a format has to change, add a step to the `steps` of the module. It writes the new data to new keys that start with `<module>@<format>`, and leaves the old keys alone. It must check that every record is there. `src/lib/formats.ts` does the rest: it writes, reads back, starts again after an interruption, and runs several steps when a version was skipped.
 4. Do not add access or a panel. Orca then waits for a review by the user, and does not update by itself.
 5. Do not change `src/lib/released-data.ts`. Version 1.1.1 wrote that data, and the tests use it to show that old data still opens.
@@ -194,7 +194,7 @@ Every update must be able to use the old data. So:
 - When two Orca windows show the panel, what one of them saves appears in the other. When both change the same prompt at the same time, the last write wins. Tasks are read again before each change, so only changes to the same field of the same task can replace each other.
 - A task that you delete during a rollback to an older version comes back with the next update to a version with a new format. What you add and change during a rollback is kept.
 - The panel loads again when Orca updates it. Up to about 3 seconds of typing that is not autosaved yet can be lost.
-- An export reads the data item by item, and Orca limits how fast. 300 prompts took up to about 1 minute in a test.
+- An export reads the data item by item, and Orca limits how fast. 300 prompts took up to about 1 minute in a test, with the time to build the copy on the first start.
 - Tasks have no reminders, no repeats and no archive, and they do not sync with other calendars.
 - Chromium is slow to paste thousands of lines into a text box at once. 2,000 lines took about 2 seconds in a test.
 
