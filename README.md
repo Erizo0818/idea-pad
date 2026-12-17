@@ -122,7 +122,14 @@ Only tasks on screen are deleted. When a search, a filter or another month hides
 - **Changes to a task** are autosaved at the same moments as a prompt, and when you click **Back** or select another area. There are no older versions. When you clear the title, the task keeps its old title.
 - The search, the filters, the order, the month, the selected day and the selected tasks are not saved. They start fresh when the panel loads again.
 
-Orca keeps the data on your computer, in the storage folder of the plugin.
+## Where your data is
+
+Orca keeps the data on your computer, in the storage folder of the plugin. An update replaces only the code and leaves that folder alone, so you do not have to move your data after an update.
+
+- **Automatic copy.** The panel keeps a copy in its own browser storage. When Orca's data file is damaged or empty, the panel asks first: restore the data, export the copy, or delete the copy. Until you choose, it writes nothing. The copy is on the same computer, so it does not replace a backup.
+- **Export and import.** Click the data button at the top right. **Export** saves all prompts, the draft and all tasks as one JSON file. **Import** only adds: it replaces and deletes nothing. When an item differs from yours, both versions stay. The same file a second time adds nothing.
+- **Data of a newer version.** When a newer Idea Pad has changed the format of the data, an older version does not open that area, does not change the new data, and asks you to update. The other areas work as usual.
+- **Uninstalling deletes the data and the copy.** Export first when you want to keep them.
 
 ## Markdown
 
@@ -147,6 +154,10 @@ The panel follows Orca. It is in Chinese when Orca's interface language is Chine
 | `src/panel.html` | The layout and the styles. Each area is one `<section data-area="…">` with its own toolbar and pages. |
 | `src/panel.ts` | Draws the prompt area, changes between the areas, and follows the language and the theme. |
 | `src/tasks-area.ts` | Draws the tasks area: the list, the calendar, the search, the filters, the order, the select mode and the page of one task. |
+| `src/gate.ts` | What is checked before the data is opened: lost data, a new format, and data that this version cannot use. |
+| `src/data-dialog.ts` | The dialog for export and import. |
+| `src/export-button.ts` | A button that saves the data as a file. |
+| `src/storage.ts` | The one storage that all areas use. |
 | `src/preview.ts` | Puts a Markdown preview on the page, for prompts and for tasks. |
 | `src/dom.ts` | Small helpers that both areas use. |
 | `src/lib/pad.ts` | The rules for drafts, saved prompts and the history. It has no DOM and no timers. |
@@ -154,16 +165,36 @@ The panel follows Orca. It is in Chinese when Orca's interface language is Chine
 | `src/lib/dates.ts` | Days and months without a time zone, and the weeks of a month. |
 | `src/lib/autosave.ts` | The pause before an autosave. |
 | `src/lib/text-store.ts` | Stores long texts in parts. Orca refuses a panel message over 64 KB. |
+| `src/lib/shared-storage.ts` | Orca's storage with the automatic copy. It stops all writes when data is lost, and hears the changes of other windows. |
+| `src/lib/copy.ts` | The copy in the browser storage. |
+| `src/lib/modules.ts` | What each module stores, how to read and write it, and the steps to a new format. |
+| `src/lib/formats.ts` | Brings the data of a module to the current format, and takes in changes made during a rollback. |
+| `src/lib/merge.ts` | Merges two sets of data by id, without losing a record. |
+| `src/lib/backup.ts` | The export file, the import, and the search for lost data. |
+| `src/lib/lock.ts` | Lets several windows write one after another. |
 | `src/lib/markdown.ts` | Turns Markdown into HTML for the preview, and finds the place of a task box in the source. |
 | `src/lib/i18n.ts` | Every fixed text, in Chinese and in English. |
 | `src/vendor/marked.mjs` | The Markdown parser, copied without changes. |
 
 To build the canvas, put its toolbar and its pages into the `canvas` section of `src/panel.html`. The area menu already shows and hides the whole section.
 
+### Rules for a change of the data
+
+Every update must be able to use the old data. So:
+
+1. Add, and change nothing that is there: not a key, not a field, not a meaning. The panel keeps fields of a task that it does not know, but 1.1.x drops them when it writes. So put a new field of a task into another key, such as `tasks@fields`, by the id of the task.
+2. A new module has its own key prefix, and is in `MODULES` in `src/lib/modules.ts`. That gives it export, import, the copy and the recovery.
+3. When a format has to change, add a step to the `steps` of the module. It writes the new data to new keys that start with `<module>@<format>`, and leaves the old keys alone. It must check that every record is there. `src/lib/formats.ts` does the rest: it writes, reads back, starts again after an interruption, and runs several steps when a version was skipped.
+4. Do not add access or a panel. Orca then waits for a review by the user, and does not update by itself.
+5. Do not change `src/lib/released-data.ts`. Version 1.1.1 wrote that data, and the tests use it to show that old data still opens.
+
 ## Known limits
 
 - The storage of an Orca plugin holds at most 5 MB and 1024 keys. A short prompt uses one key, and all tasks together use one key while they are short. When the storage is full, the panel says so and keeps your text on screen, so that you can still copy it.
-- When two Orca clients show the panel at the same time, the last write of a prompt wins. Tasks are read again before each change, so only changes to the same field of the same task can replace each other.
+- When two Orca windows show the panel, what one of them saves appears in the other. When both change the same prompt at the same time, the last write wins. Tasks are read again before each change, so only changes to the same field of the same task can replace each other.
+- A task that you delete during a rollback to an older version comes back with the next update to a version with a new format. What you add and change during a rollback is kept.
+- The panel loads again when Orca updates it. Up to about 3 seconds of typing that is not autosaved yet can be lost.
+- An export reads the data item by item, and Orca limits how fast. 300 prompts took up to about 1 minute in a test.
 - Tasks have no reminders, no repeats and no archive, and they do not sync with other calendars.
 - Chromium is slow to paste thousands of lines into a text box at once. 2,000 lines took about 2 seconds in a test.
 
