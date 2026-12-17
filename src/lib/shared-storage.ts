@@ -8,6 +8,8 @@ import { headOf, isPartKey, timeOf, type Storage } from './text-store'
 const WINDOW_MS = 10_000
 const LONG_JOB_MESSAGES = 90
 const TRIES = 12
+/** So long after a value was read, a write needs no new proof that the data is still there. */
+const TRUST_MS = 1_000
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -59,12 +61,15 @@ export class SharedStorage implements Storage {
   private readonly written = new Set<string>()
   /** Keys that had a value the last time. */
   private readonly seen = new Set<string>()
+  /** When a value was last read. */
+  private readAt = 0
   private onHold = true
   private lost: () => void = () => {}
 
   constructor(
     private readonly orca: Storage & Partial<Pick<StorageApi, 'onDidChange'>>,
-    readonly copy: Copy
+    readonly copy: Copy,
+    private readonly trust = TRUST_MS
   ) {}
 
   /** The way to Orca's storage that leaves the copy alone, and stays open on hold. */
@@ -90,17 +95,20 @@ export class SharedStorage implements Storage {
       this.written.add(key)
       void this.copy.set(key, value)
     },
+    // Why the copy first: a key that only the copy has counts as lost, and would come back.
     delete: async (key) => {
+      await this.copy.delete(key)
       await this.bare.delete(key)
-      void this.copy.delete(key)
     }
   }
 
   get: Storage['get'] = async (key) => {
     this.assertOpen()
     const value = await this.orca.get(key)
-    if (value !== null) this.seen.add(key)
-    else if (this.seen.has(key)) {
+    if (value !== null) {
+      this.seen.add(key)
+      this.readAt = Date.now()
+    } else if (this.seen.has(key)) {
       this.hold()
       this.lost()
     }
@@ -114,12 +122,12 @@ export class SharedStorage implements Storage {
   }
 
   set: Storage['set'] = async (key, value) => {
-    this.assertOpen()
+    await this.assertWhole()
     await this.beneath.set(key, value)
   }
 
   delete: Storage['delete'] = async (key) => {
-    this.assertOpen()
+    await this.assertWhole()
     await this.beneath.delete(key)
   }
 
@@ -172,6 +180,13 @@ export class SharedStorage implements Storage {
 
   private assertOpen(): void {
     if (this.onHold) throw new LostError('stored data is missing')
+  }
+
+  /** For a write that no read came before: a value that was there must still be there. */
+  private async assertWhole(): Promise<void> {
+    this.assertOpen()
+    const [witness] = this.seen
+    if (witness !== undefined && Date.now() - this.readAt >= this.trust) await this.get(witness)
   }
 
   private async change(key: string, write: () => Promise<void>): Promise<void> {

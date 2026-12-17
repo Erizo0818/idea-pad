@@ -5,6 +5,7 @@ import { ExportButton } from './export-button'
 import { collect, findLost, restore, type Lost } from './lib/backup'
 import { FORMATS_KEY, prepare, type State } from './lib/formats'
 import { reasonText, TEXT, type Lang, type Text } from './lib/i18n'
+import { unlessRunning } from './lib/lock'
 import { MODULES } from './lib/modules'
 import { promptKey, readIndex } from './lib/pad'
 import { patient } from './lib/shared-storage'
@@ -104,8 +105,9 @@ function settle(): void {
 function keepCopy(): void {
   const refresh = async (): Promise<void> =>
     storage.refreshCopy(new Map((await readIndex(slow)).map(({ id, updatedAt }) => [promptKey(id), updatedAt])))
-  // Why ignored: the panel works without the copy, and the next start tries again.
-  copying ??= refresh().catch(() => undefined).finally(() => (copying = undefined))
+  // Why in one window: they share the copy, and also the number of messages that Orca takes.
+  // Why a failure is ignored: the panel works without the copy, and the next start tries again.
+  copying ??= unlessRunning('copy', refresh).catch(() => undefined).finally(() => (copying = undefined))
 }
 
 async function offerExport(): Promise<void> {

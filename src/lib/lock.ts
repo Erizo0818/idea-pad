@@ -17,3 +17,8 @@ export async function inTurn<T>(name: string, job: () => Promise<T>): Promise<T>
     return job()
   }
 }
+
+/** Runs `job` unless another window runs one of the same name already. */
+export async function unlessRunning(name: string, job: () => Promise<void>): Promise<void> {
+  await navigator.locks.request(`idea-pad ${name}`, { ifAvailable: true }, (lock) => (lock ? job() : undefined))
+}

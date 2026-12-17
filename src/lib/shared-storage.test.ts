@@ -64,6 +64,32 @@ test('data that gets lost while the panel is open stops every write, until the r
   assert.equal(again.text, 'typed after the loss')
 })
 
+test('a write that reads nothing first notices the loss too', async () => {
+  const orca = memoryStorage()
+  const storage = new SharedStorage(orca, memoryCopy(), 0)
+  storage.release()
+  const pad = new Pad(storage)
+  await pad.open()
+  pad.text = 'a draft'
+  await pad.flush()
+  orca.data.clear()
+  await assert.rejects(pad.save())
+  assert.equal(orca.data.size, 0)
+})
+
+test('a deleted key never looks lost, also when the panel closes in between', async () => {
+  const orca = old()
+  const copy = memoryCopy()
+  const storage = opened(orca, copy)
+  await storage.refreshCopy(new Map())
+  orca.delete = async () => {
+    throw new Error('the panel is closed')
+  }
+  await assert.rejects(storage.delete('prompt:id-1'))
+  orca.data.delete('prompt:id-1')
+  assert.equal(await findLost(storage.beneath, copy), null)
+})
+
 test('a key that another window deletes is not lost', async () => {
   const orca = old()
   let tell = (_: { key: string }): void => {}
